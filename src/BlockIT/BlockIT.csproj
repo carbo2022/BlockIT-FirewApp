@@ -11,7 +11,7 @@
     <AssemblyName>BlockIT</AssemblyName>
     <ApplicationIcon>Resources\blockit.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Product>BlockIT FirewApp</Product>
     <Company>SATYCOM</Company>
     <Copyright>SATYCOM</Copyright>

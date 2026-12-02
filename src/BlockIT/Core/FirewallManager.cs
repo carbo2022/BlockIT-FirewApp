@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 
 namespace BlockIT.Core
 {
@@ -238,44 +239,66 @@ namespace BlockIT.Core
 
         // ---------------- Política de salida por defecto ----------------
 
-        private static readonly string[] ProfileNames = { "Domain", "Private", "Public" };
+        // Perfiles del firewall: Dominio = 1, Privado = 2, Público = 4
+        private static readonly int[] ProfileIds = { 1, 2, 4 };
 
-        /// <summary>Lee DefaultOutboundAction de los 3 perfiles (Allow / Block / NotConfigured).</summary>
+        // NET_FW_ACTION: 0 = Bloquear, 1 = Permitir
+        private const int NetFwActionBlock = 0;
+        private const int NetFwActionAllow = 1;
+
+        /// <summary>
+        /// Lee DefaultOutboundAction de los 3 perfiles ("Allow" / "Block") directamente con la API COM del firewall.
+        /// (DefaultOutboundAction es una propiedad con índice, por eso se usa InvokeMember.)
+        /// </summary>
         public static List<string> GetDefaultOutbound()
         {
             var result = new List<string>();
-            string output;
-            int code = Shell.PowerShell(
-                "Get-NetFirewallProfile -Name Domain,Private,Public | ForEach-Object { $_.Name + '=' + $_.DefaultOutboundAction.ToString() }",
-                out output);
-            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            if (code == 0)
+            lock (Sync)
             {
-                foreach (var line in output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                object p = Policy();
+                Type t = p.GetType();
+                foreach (int profile in ProfileIds)
                 {
-                    int i = line.IndexOf('=');
-                    if (i > 0) map[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
+                    try
+                    {
+                        object v = t.InvokeMember("DefaultOutboundAction", BindingFlags.GetProperty, null, p, new object[] { profile });
+                        result.Add(Convert.ToInt32(v) == NetFwActionBlock ? "Block" : "Allow");
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error("Leer política de salida", ex);
+                        result.Add("Allow");
+                    }
                 }
             }
-            foreach (var n in ProfileNames)
-                result.Add(map.ContainsKey(n) ? map[n] : "NotConfigured");
             return result;
         }
 
+        /// <summary>Establece DefaultOutboundAction en los 3 perfiles (valores "Allow", "Block" o "NotConfigured" = Allow).</summary>
         public static bool SetDefaultOutbound(IList<string> values, out string error)
         {
-            var cmds = new List<string>();
-            for (int i = 0; i < ProfileNames.Length; i++)
+            error = null;
+            lock (Sync)
             {
-                string v = values != null && i < values.Count ? values[i] : "NotConfigured";
-                if (v != "Allow" && v != "Block" && v != "NotConfigured") v = "NotConfigured";
-                cmds.Add("Set-NetFirewallProfile -Name " + ProfileNames[i] + " -DefaultOutboundAction " + v);
+                object p = Policy();
+                Type t = p.GetType();
+                for (int i = 0; i < ProfileIds.Length; i++)
+                {
+                    string v = values != null && i < values.Count ? values[i] : "Allow";
+                    int action = string.Equals(v, "Block", StringComparison.OrdinalIgnoreCase) ? NetFwActionBlock : NetFwActionAllow;
+                    try
+                    {
+                        t.InvokeMember("DefaultOutboundAction", BindingFlags.SetProperty, null, p, new object[] { ProfileIds[i], action });
+                    }
+                    catch (Exception ex)
+                    {
+                        var inner = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
+                        Log.Error("Cambiar política de salida (perfil " + ProfileIds[i] + ")", inner);
+                        error = (error == null ? "" : error + "\n") + inner.Message;
+                    }
+                }
             }
-            string output;
-            int code = Shell.PowerShell("$ErrorActionPreference='Stop'; " + string.Join("; ", cmds), out output);
-            error = code == 0 ? null : output;
-            if (code != 0) Log.Write("ERROR", "SetDefaultOutbound: " + output);
-            return code == 0;
+            return error == null;
         }
 
         public static bool SetDefaultOutboundAll(string value, out string error) =>

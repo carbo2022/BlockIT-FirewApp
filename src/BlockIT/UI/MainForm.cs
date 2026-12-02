@@ -605,7 +605,7 @@ namespace BlockIT.UI
             Task.Run(() =>
             {
                 string err;
-                bool ok = Updater.DownloadAndPrepare(info, out err);
+                bool ok = Updater.DownloadAndApply(info, out err);
                 return Tuple.Create(ok, err);
             }).ContinueWith(t =>
             {
@@ -619,7 +619,7 @@ namespace BlockIT.UI
                         SetUpdateStatus("Error al actualizar: " + err);
                         return;
                     }
-                    // Cerramos para que el script sustituya el .exe y lo vuelva a abrir.
+                    // La versión nueva ya está arrancando y espera a que esta se cierre.
                     ShutdownCleanup();
                     Application.Exit();
                 }));

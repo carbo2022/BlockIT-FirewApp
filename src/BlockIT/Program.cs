@@ -21,10 +21,22 @@ namespace BlockIT
             foreach (var a in args)
                 if (string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase)) minimized = true;
 
-            bool created;
-            using (var mutex = new Mutex(true, MutexName, out created))
+            bool updated = Array.Exists(args, a => string.Equals(a, "--updated", StringComparison.OrdinalIgnoreCase));
+
+            using (var mutex = new Mutex(false, MutexName))
             {
-                if (!created)
+                bool owned;
+                try
+                {
+                    // Tras una actualización, la versión anterior todavía se está cerrando: esperamos hasta 30 s.
+                    owned = mutex.WaitOne(updated ? 30000 : 0);
+                }
+                catch (AbandonedMutexException)
+                {
+                    owned = true;
+                }
+
+                if (!owned)
                 {
                     // Ya hay una instancia abierta: le pedimos que se muestre y salimos.
                     try
@@ -51,8 +63,10 @@ namespace BlockIT
                 AppDomain.CurrentDomain.UnhandledException += (s, e) => { Log.Error("Dominio", e.ExceptionObject as Exception); };
 
                 Log.Info("Inicio " + AppName + " v" + Updater.CurrentVersionText);
+                Updater.CleanupLeftovers();
                 Application.Run(new MainForm(minimized));
                 Log.Info("Cierre");
+                try { mutex.ReleaseMutex(); } catch { }
             }
         }
 
