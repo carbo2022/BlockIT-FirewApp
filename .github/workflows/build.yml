@@ -1,8 +1,10 @@
 name: Compilar y publicar
 
-# Cada push a main compila BlockIT.exe en un Windows real.
-# Si la <Version> del .csproj es nueva, se publica como Release y
-# todos los BlockIT instalados se actualizan solos.
+# Cada push compila BlockIT.exe en un Windows real (runner de GitHub).
+# En main, si la <Version> del .csproj es nueva:
+#   1. Si la firma está configurada (secreto SIGNPATH_API_TOKEN y variable SIGNPATH_ORGANIZATION_ID),
+#      envía el .exe a SignPath para firmarlo (requiere aprobación manual en SignPath).
+#   2. Publica la Release vX.Y.Z con BlockIT.exe y todos los BlockIT instalados se actualizan solos.
 
 on:
   push:
@@ -11,10 +13,13 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      SIGNING_ENABLED: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -33,21 +38,26 @@ jobs:
           Write-Host "Versión: $v"
 
       - name: Compilar
-        run: dotnet build src/BlockIT/BlockIT.csproj -c Release -o out -warnaserror:CS0103,CS0246,CS1061
+        run: dotnet build src/BlockIT/BlockIT.csproj -c Release -o out
 
       - name: Comprobar el ejecutable
         shell: pwsh
         run: |
           $f = Get-Item out/BlockIT.exe
           $info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($f.FullName)
-          Write-Host "BlockIT.exe $($f.Length) bytes, versión $($info.FileVersion)"
+          Write-Host "BlockIT.exe $($f.Length) bytes, producto '$($info.ProductName)', versión $($info.FileVersion)"
           if ($f.Length -lt 20KB) { throw "El ejecutable es demasiado pequeño" }
+          if ($info.ProductName -ne "BlockIT FirewApp") { throw "Nombre de producto incorrecto" }
+          if (-not $info.FileVersion.StartsWith("${{ steps.ver.outputs.version }}")) { throw "La versión del archivo no coincide" }
+          New-Item -ItemType Directory -Force release | Out-Null
+          Copy-Item out/BlockIT.exe release/BlockIT.exe
 
-      - name: Guardar artefacto
+      - name: Guardar artefacto (sin firmar)
+        id: upload-unsigned
         uses: actions/upload-artifact@v4
         with:
           name: BlockIT-${{ steps.ver.outputs.version }}
-          path: out/BlockIT.exe
+          path: release/BlockIT.exe
 
       - name: ¿Ya existe esta versión?
         if: github.ref == 'refs/heads/main'
@@ -60,13 +70,37 @@ jobs:
           if ($LASTEXITCODE -eq 0) { "exists=true" >> $env:GITHUB_OUTPUT } else { "exists=false" >> $env:GITHUB_OUTPUT }
           exit 0
 
+      - name: Firmar con SignPath (aprobación manual)
+        if: github.ref == 'refs/heads/main' && steps.exists.outputs.exists == 'false' && env.SIGNING_ENABLED == 'true'
+        uses: signpath/github-action-submit-signing-request@v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: BlockIT-FirewApp
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: initial
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 86400
+          output-artifact-directory: signed
+
+      - name: Usar el ejecutable firmado
+        if: github.ref == 'refs/heads/main' && steps.exists.outputs.exists == 'false' && env.SIGNING_ENABLED == 'true'
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature signed/BlockIT.exe
+          Write-Host "Firma: $($sig.Status) - $($sig.SignerCertificate.Subject)"
+          if ($sig.Status -ne 'Valid') { throw "La firma no es válida" }
+          Copy-Item signed/BlockIT.exe release/BlockIT.exe -Force
+
       - name: Publicar versión nueva
         if: github.ref == 'refs/heads/main' && steps.exists.outputs.exists == 'false'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v${{ steps.ver.outputs.version }}" out/BlockIT.exe `
+          gh release create "v${{ steps.ver.outputs.version }}" release/BlockIT.exe `
             --repo "${{ github.repository }}" `
             --title "BlockIT FirewApp v${{ steps.ver.outputs.version }}" `
+            --notes "Descarga: BlockIT.exe (portable, Windows 10/11). Política de firma de código: https://github.com/${{ github.repository }}/blob/main/CODE_SIGNING_POLICY.md" `
             --generate-notes
