@@ -61,15 +61,15 @@ namespace BlockIT.UI
             _lvRules.AddColumn("Ruta", 420);
 
             var bar = Ui.Toolbar();
-            bar.Controls.Add(Ui.Btn("Añadir programas...", (s, e) => AddFilesDialog()));
-            bar.Controls.Add(Ui.Btn("Añadir carpeta...", (s, e) => AddFolderDialog()));
-            bar.Controls.Add(Ui.Btn("Bloquear / Permitir", (s, e) => ToggleSelectedAction()));
-            bar.Controls.Add(Ui.Btn("Activar / Desactivar", (s, e) => ToggleSelectedEnabled()));
-            bar.Controls.Add(Ui.Btn("Eliminar", (s, e) => RemoveSelectedRules()));
-            bar.Controls.Add(Ui.Btn("Eliminar todas", (s, e) => RemoveAllRules()));
-            bar.Controls.Add(Ui.Btn("Exportar...", (s, e) => ExportRules()));
-            bar.Controls.Add(Ui.Btn("Importar...", (s, e) => ImportRules()));
-            bar.Controls.Add(Ui.Btn("Refrescar", (s, e) => RefreshRules()));
+            bar.Controls.Add(Ui.Btn("Añadir programas...", (s, e) => AddFilesDialog(), G.Add));
+            bar.Controls.Add(Ui.Btn("Añadir carpeta...", (s, e) => AddFolderDialog(), G.OpenFolder));
+            bar.Controls.Add(Ui.Btn("Bloquear / Permitir", (s, e) => ToggleSelectedAction(), G.Switch));
+            bar.Controls.Add(Ui.Btn("Activar / Desactivar", (s, e) => ToggleSelectedEnabled(), G.Power));
+            bar.Controls.Add(Ui.Btn("Eliminar", (s, e) => RemoveSelectedRules(), G.Delete, Ui.Red));
+            bar.Controls.Add(Ui.Btn("Eliminar todas", (s, e) => RemoveAllRules(), G.Delete, Ui.Red));
+            bar.Controls.Add(Ui.Btn("Exportar...", (s, e) => ExportRules(), G.Upload));
+            bar.Controls.Add(Ui.Btn("Importar...", (s, e) => ImportRules(), G.Download));
+            bar.Controls.Add(Ui.Btn("Refrescar", (s, e) => RefreshRules(), G.Refresh));
             bar.Controls.Add(Ui.Inline("Buscar:"));
             bar.Controls.Add(_rulesFilter);
             bar.Controls.Add(_showSystem);
@@ -222,7 +222,7 @@ namespace BlockIT.UI
             {
                 string signer;
                 SignatureInfo.TryGetCached(r.Path, out signer);
-                var it = new ListViewItem(DisplayName(r.Path)) { Tag = r };
+                var it = new ListViewItem(DisplayName(r.Path)) { Tag = r, ImageKey = AppIcons.Key(r.Path) };
                 it.SubItems.Add(r.Action == FwAction.Bloquear ? "Bloquear" : "Permitir");
                 it.SubItems.Add(r.Direction == FwDirection.Salida ? "Salida" : "Entrada");
                 it.SubItems.Add(r.Enabled ? "Activa" : "Desactivada");
@@ -335,12 +335,13 @@ namespace BlockIT.UI
                 return;
             }
             if (askConfirm && action == FwAction.Bloquear && MessageBox.Show(this,
-                    "¿Bloquear la salida a internet de " + DisplayName(path) + "?\n\n" + path, Program.AppName,
+                    "¿Bloquear " + DisplayName(path) + " (entrada y salida)?\n\n" + path, Program.AppName,
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
+            // Bloquear: entrada y salida (Ambas). Permitir: solo salida, para no abrir conexiones entrantes.
             RunBg((action == FwAction.Bloquear ? "Bloqueando " : "Permitiendo ") + DisplayName(path) + "...",
-                () => FirewallManager.AddRule(path, FwDirection.Salida, action),
+                () => FirewallManager.AddRules(path, action == FwAction.Bloquear ? RuleDirectionChoice.Ambas : RuleDirectionChoice.Salida, action),
                 RefreshRules);
         }
 

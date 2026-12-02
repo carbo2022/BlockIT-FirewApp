@@ -42,7 +42,7 @@ namespace BlockIT.Core
         public bool OnlyExternalConnections { get; set; } = true;
         public bool ScanSubfolders { get; set; } = true;
         public string ScanExclusions { get; set; } = "";
-        public int DefaultDirection { get; set; } = (int)RuleDirectionChoice.Salida;
+        public int DefaultDirection { get; set; } = (int)RuleDirectionChoice.Ambas;
         public int DefaultAction { get; set; } = (int)FwAction.Bloquear;
         public int PromptSeconds { get; set; } = 30;
 

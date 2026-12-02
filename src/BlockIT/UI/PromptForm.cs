@@ -35,7 +35,7 @@ namespace BlockIT.UI
             TopMost = true;
             Font = Ui.BaseFont;
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(440, 214);
+            ClientSize = new Size(480, 214);
             BackColor = Color.White;
 
             var stripe = new Panel { Dock = DockStyle.Left, Width = 6, BackColor = blockedMode ? Ui.Red : Ui.Orange };
@@ -46,16 +46,23 @@ namespace BlockIT.UI
                 Text = blockedMode ? "Conexión bloqueada" : "Nueva conexión saliente",
                 Font = Ui.BigFont,
                 ForeColor = blockedMode ? Ui.Red : Ui.Orange,
-                Location = new Point(18, 10),
+                Location = new Point(58, 10),
                 AutoSize = true
             };
             var app = new Label
             {
                 Text = name,
                 Font = Ui.TitleFont,
-                Location = new Point(16, 32),
+                Location = new Point(56, 32),
                 Size = new Size(410, 30),
                 AutoEllipsis = true
+            };
+            var appIcon = new PictureBox
+            {
+                Location = new Point(16, 16),
+                Size = new Size(36, 36),
+                SizeMode = PictureBoxSizeMode.Zoom,
+                Image = AppIcons.Large(ev.App) ?? Ui.Glyph(G.App, Ui.Gray, 32)
             };
             var details = new Label
             {
@@ -63,7 +70,7 @@ namespace BlockIT.UI
                        Environment.NewLine + "Firmado por: " + (string.IsNullOrEmpty(signer) ? "..." : signer) +
                        Environment.NewLine + ev.App,
                 Location = new Point(18, 66),
-                Size = new Size(410, 58),
+                Size = new Size(450, 58),
                 ForeColor = Color.FromArgb(60, 60, 60),
                 AutoEllipsis = true
             };
@@ -73,28 +80,28 @@ namespace BlockIT.UI
             var buttons = new FlowLayoutPanel
             {
                 Location = new Point(16, 130),
-                Size = new Size(416, 40),
+                Size = new Size(460, 40),
                 FlowDirection = FlowDirection.LeftToRight,
                 WrapContents = false
             };
 
             if (blockedMode)
             {
-                buttons.Controls.Add(MakeButton("Permitir siempre", Ui.Green, PromptResult.Allow));
-                buttons.Controls.Add(MakeButton("Permitir 1 hora", Ui.Blue, PromptResult.AllowTemp));
-                buttons.Controls.Add(MakeButton("Bloquear siempre", Ui.Red, PromptResult.Block));
+                buttons.Controls.Add(MakeButton("Permitir siempre", Ui.Green, PromptResult.Allow, G.Unlock));
+                buttons.Controls.Add(MakeButton("Permitir 1 hora", Ui.Blue, PromptResult.AllowTemp, G.History));
+                buttons.Controls.Add(MakeButton("Bloquear siempre", Ui.Red, PromptResult.Block, G.Lock));
             }
             else
             {
-                buttons.Controls.Add(MakeButton("Permitir", Ui.Green, PromptResult.Allow));
-                buttons.Controls.Add(MakeButton("Bloquear", Ui.Red, PromptResult.Block));
-                buttons.Controls.Add(MakeButton("No avisar más", Ui.Gray, PromptResult.Ignore));
+                buttons.Controls.Add(MakeButton("Permitir", Ui.Green, PromptResult.Allow, G.Unlock));
+                buttons.Controls.Add(MakeButton("Bloquear", Ui.Red, PromptResult.Block, G.Lock));
+                buttons.Controls.Add(MakeButton("No avisar más", Ui.Gray, PromptResult.Ignore, G.Cancel));
             }
 
             _countdown = new Label
             {
                 Location = new Point(18, 182),
-                Size = new Size(410, 20),
+                Size = new Size(450, 20),
                 ForeColor = Ui.Gray
             };
 
@@ -102,6 +109,7 @@ namespace BlockIT.UI
             Controls.Add(buttons);
             Controls.Add(details);
             Controls.Add(app);
+            Controls.Add(appIcon);
             Controls.Add(title);
             Controls.Add(stripe);
 
@@ -128,12 +136,12 @@ namespace BlockIT.UI
                 : "Si no respondes, se permitirá y te volveré a avisar más tarde (" + _secondsLeft + " s).";
         }
 
-        private Button MakeButton(string text, Color color, PromptResult result)
+        private Button MakeButton(string text, Color color, PromptResult result, string glyph)
         {
             var b = new Button
             {
                 Text = text,
-                Size = new Size(132, 34),
+                Size = new Size(146, 34),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = color,
                 ForeColor = Color.White,
@@ -141,6 +149,15 @@ namespace BlockIT.UI
                 Margin = new Padding(0, 0, 6, 0)
             };
             b.FlatAppearance.BorderSize = 0;
+            b.Cursor = Cursors.Hand;
+            var img = Ui.Glyph(glyph, Color.White, 16);
+            if (img != null)
+            {
+                b.Image = img;
+                b.ImageAlign = ContentAlignment.MiddleLeft;
+                b.TextImageRelation = TextImageRelation.ImageBeforeText;
+                b.Padding = new Padding(6, 0, 4, 0);
+            }
             b.Click += (s, e) =>
             {
                 Result = result;

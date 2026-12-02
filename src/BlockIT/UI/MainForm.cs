@@ -51,6 +51,7 @@ namespace BlockIT.UI
 
             // Creamos el handle desde el principio para poder usar BeginInvoke aunque la ventana empiece oculta.
             var unused = Handle;
+            AppIcons.SetUiControl(this);
 
             Text = Program.AppName;
             Icon = Icons.Normal;
@@ -187,7 +188,12 @@ namespace BlockIT.UI
             _panicButton.ForeColor = Color.White;
             _panicButton.BackColor = Ui.Red;
             _panicButton.Font = Ui.BoldFont;
-            _panicButton.Size = new Size(190, 38);
+            _panicButton.Size = new Size(Ui.S(210), Ui.S(38));
+            _panicButton.Image = Ui.Glyph(G.Power, Color.White, 16);
+            _panicButton.ImageAlign = ContentAlignment.MiddleLeft;
+            _panicButton.TextImageRelation = TextImageRelation.ImageBeforeText;
+            _panicButton.Padding = new Padding(8, 0, 8, 0);
+            _panicButton.Cursor = Cursors.Hand;
             _panicButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             _panicButton.Click += (s, e) => TogglePanic();
 
@@ -218,6 +224,23 @@ namespace BlockIT.UI
             BuildSettingsTab(_tabSettings);
 
             _tabs.TabPages.AddRange(new[] { _tabRules, _tabConn, _tabActivity, _tabLearn, _tabSettings });
+
+            // Iconos de las pestañas y un poco más de aire
+            var tabIcons = new ImageList { ColorDepth = ColorDepth.Depth32Bit, ImageSize = new Size(Ui.S(16), Ui.S(16)) };
+            string[] glyphs = { G.Shield, G.Network, G.History, G.Lightbulb, G.Settings };
+            Color[] colors = { Ui.Blue, Ui.Blue, Ui.Blue, Ui.Orange, Ui.Gray };
+            for (int i = 0; i < glyphs.Length; i++)
+            {
+                var img = Ui.Glyph(glyphs[i], colors[i], 16);
+                if (img != null) tabIcons.Images.Add(img);
+            }
+            if (tabIcons.Images.Count == glyphs.Length)
+            {
+                _tabs.ImageList = tabIcons;
+                for (int i = 0; i < _tabs.TabPages.Count; i++) _tabs.TabPages[i].ImageIndex = i;
+            }
+            _tabs.Padding = new Point(14, 6);
+            foreach (TabPage tp in _tabs.TabPages) tp.BackColor = Color.White;
             _tabs.SelectedIndexChanged += (s, e) =>
             {
                 if (_tabs.SelectedTab == _tabConn) RefreshConnections();

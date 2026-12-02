@@ -53,7 +53,7 @@ namespace BlockIT.UI
             _exclusions.Text = cfg.ScanExclusions ?? "";
 
             _dir.Items.AddRange(new object[] { "Salida", "Entrada", "Ambas" });
-            _dir.SelectedIndex = Math.Max(0, Math.Min(2, cfg.DefaultDirection));
+            _dir.SelectedIndex = 2; // Ambas, siempre por defecto
             _action.Items.AddRange(new object[] { "Bloquear", "Permitir" });
             _action.SelectedIndex = cfg.DefaultAction == (int)FwAction.Permitir ? 1 : 0;
 
@@ -61,9 +61,9 @@ namespace BlockIT.UI
             top.Controls.Add(_recursive);
             top.Controls.Add(Ui.Inline("Excluir (separado por comas):"));
             top.Controls.Add(_exclusions);
-            top.Controls.Add(Ui.Btn("Volver a buscar", (s, e) => StartScan()));
-            top.Controls.Add(Ui.Btn("Marcar todos", (s, e) => SetAll(true)));
-            top.Controls.Add(Ui.Btn("Desmarcar todos", (s, e) => SetAll(false)));
+            top.Controls.Add(Ui.Btn("Volver a buscar", (s, e) => StartScan(), G.Search));
+            top.Controls.Add(Ui.Btn("Marcar todos", (s, e) => SetAll(true), G.Accept));
+            top.Controls.Add(Ui.Btn("Desmarcar todos", (s, e) => SetAll(false), G.Cancel));
 
             var bottom = new FlowLayoutPanel
             {
@@ -77,10 +77,9 @@ namespace BlockIT.UI
             bottom.Controls.Add(_action);
             bottom.Controls.Add(Ui.Inline("Dirección:"));
             bottom.Controls.Add(_dir);
-            _apply = Ui.Btn("Aplicar a los marcados", (s, e) => Apply());
-            _apply.Font = Ui.BoldFont;
+            _apply = Ui.Primary("Aplicar a los marcados", (s, e) => Apply(), G.Accept, Ui.Blue);
             bottom.Controls.Add(_apply);
-            bottom.Controls.Add(Ui.Btn("Cancelar", (s, e) => { DialogResult = DialogResult.Cancel; Close(); }));
+            bottom.Controls.Add(Ui.Btn("Cancelar", (s, e) => { DialogResult = DialogResult.Cancel; Close(); }, G.Cancel, Ui.Gray));
 
             Controls.Add(_list);
             Controls.Add(top);
@@ -124,7 +123,7 @@ namespace BlockIT.UI
                     foreach (var path in t.Result.Item1)
                     {
                         bool has = _withRules.Contains(path);
-                        var it = new ListViewItem(Path.GetFileName(path)) { Checked = true, Tag = path };
+                        var it = new ListViewItem(Path.GetFileName(path)) { Checked = true, Tag = path, ImageKey = AppIcons.Key(path) };
                         it.SubItems.Add(has ? "Ya tiene regla" : "Nuevo");
                         it.SubItems.Add(path);
                         if (has) it.ForeColor = Ui.Gray;
@@ -167,7 +166,6 @@ namespace BlockIT.UI
 
             _cfg.ScanSubfolders = _recursive.Checked;
             _cfg.ScanExclusions = _exclusions.Text;
-            _cfg.DefaultDirection = _dir.SelectedIndex;
             _cfg.DefaultAction = (int)RuleAction;
 
             DialogResult = DialogResult.OK;
