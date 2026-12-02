@@ -72,6 +72,30 @@ namespace BlockIT.UI
             bar.Controls.Add(Ui.Btn("Refrescar", (s, e) => RefreshRules(), G.Refresh));
             bar.Controls.Add(Ui.Inline("Buscar:"));
             bar.Controls.Add(_rulesFilter);
+            // "X" para borrar la búsqueda (también con la tecla Esc)
+            var clearSearch = new Button
+            {
+                Text = Ui.Glyph(G.Cancel, Ui.Gray, 12) == null ? "✕" : "",
+                Image = Ui.Glyph(G.Cancel, Ui.Gray, 12),
+                Size = new Size(_rulesFilter.Height, _rulesFilter.Height),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.White,
+                Cursor = Cursors.Hand,
+                Margin = new Padding(0, 3, 6, 0),
+                Visible = false,
+                TabStop = false
+            };
+            clearSearch.FlatAppearance.BorderColor = Ui.Border;
+            clearSearch.FlatAppearance.MouseOverBackColor = Ui.Hover;
+            clearSearch.Click += (s, e) => { _rulesFilter.Clear(); _rulesFilter.Focus(); };
+            new ToolTip().SetToolTip(clearSearch, "Borrar la búsqueda");
+            _rulesFilter.Margin = new Padding(2, 3, 0, 0);
+            _rulesFilter.TextChanged += (s, e) => clearSearch.Visible = _rulesFilter.TextLength > 0;
+            _rulesFilter.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Escape) { _rulesFilter.Clear(); e.SuppressKeyPress = true; }
+            };
+            bar.Controls.Add(clearSearch);
             bar.Controls.Add(_showSystem);
             bar.Controls.Add(_showExternal);
 
