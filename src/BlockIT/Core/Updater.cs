@@ -99,7 +99,7 @@ namespace BlockIT.Core
         /// y lo arranca. La nueva instancia espera a que esta se cierre. Sin scripts ni archivos en %TEMP%.
         /// Después de llamar a esto hay que cerrar la aplicación.
         /// </summary>
-        public static bool DownloadAndApply(UpdateInfo info, out string error)
+        public static bool DownloadAndApply(UpdateInfo info, bool restartMinimized, out string error)
         {
             error = null;
             string exe = Process.GetCurrentProcess().MainModule.FileName;
@@ -132,7 +132,7 @@ namespace BlockIT.Core
                 swapped = true;
                 File.Move(newExe, exe);
 
-                Process.Start(new ProcessStartInfo(exe, "--updated --minimized")
+                Process.Start(new ProcessStartInfo(exe, restartMinimized ? "--updated --minimized" : "--updated")
                 {
                     UseShellExecute = false,
                     WorkingDirectory = Path.GetDirectoryName(exe)

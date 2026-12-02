@@ -28,7 +28,7 @@ The signed artifact is the Windows executable `BlockIT.exe` published in this re
 
 ## Privacy
 This program will not transfer any information to other networked systems unless the user requests it, with these exceptions, which can be disabled in the program:
-- **Update check**: queries `api.github.com` for the latest release of this repository and downloads the new `BlockIT.exe` from GitHub. It can be disabled in *Ajustes → Actualizar BlockIT automáticamente*. GitHub's [privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) applies to these requests.
+- **Update check**: queries `api.github.com` for the latest release of this repository and downloads the new `BlockIT.exe` from GitHub. It can be disabled in *Ajustes → Al abrir BlockIT, avisar si hay una versión nueva*. The update is only downloaded and installed when the user accepts it. GitHub's [privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) applies to these requests.
 - **Reverse DNS** of remote IP addresses in the *Conexiones activas* tab, using the DNS servers configured in Windows. It can be disabled with the *Resolver nombres (DNS)* checkbox.
 
 BlockIT does not collect any personal or usage data.

@@ -14,7 +14,7 @@ namespace BlockIT.UI
         private readonly CheckBox _chkStartup = new CheckBox { Text = "Iniciar BlockIT con Windows (en la bandeja, sin aviso de UAC)", AutoSize = true };
         private readonly CheckBox _chkTray = new CheckBox { Text = "Al cerrar la ventana, seguir funcionando en la bandeja del sistema", AutoSize = true };
         private readonly NumericUpDown _numPrompt = new NumericUpDown { Minimum = 5, Maximum = 300, Width = 60 };
-        private readonly CheckBox _chkAutoUpdate = new CheckBox { Text = "Actualizar BlockIT automáticamente", AutoSize = true };
+        private readonly CheckBox _chkAutoUpdate = new CheckBox { Text = "Al abrir BlockIT, avisar si hay una versión nueva", AutoSize = true };
         private readonly TextBox _txtUpdateUrl = new TextBox { Width = 560 };
         private readonly Label _lblUpdate = new Label { AutoSize = true, ForeColor = Ui.Gray };
 

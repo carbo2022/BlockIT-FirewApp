@@ -18,7 +18,7 @@ Firewall portable para Windows 10/11 (un solo `BlockIT.exe`, sin instalación). 
 - **Botón de pánico**: corta todo el tráfico saliente al momento.
 - Exportar e importar reglas en JSON, firma digital de cada programa, inicio con Windows (tarea programada, sin aviso de UAC) e icono en la bandeja.
 - **Restaurar Windows**: quita todo lo de BlockIT y deja el firewall como estaba.
-- **Actualización automática** desde las Releases de este repositorio (se puede desactivar).
+- **Actualizaciones desde el programa**: al abrir BlockIT avisa si hay una versión nueva en las Releases de este repositorio y se actualiza con un clic (el aviso se puede desactivar).
 
 BlockIT siempre pide confirmación antes de cambiar la configuración del sistema: la política de salida del firewall, la auditoría de conexiones o el inicio con Windows.
 
@@ -35,7 +35,7 @@ BlockIT no se instala, pero sí cambia el Firewall de Windows. Para dejarlo todo
 
 ## Privacidad
 BlockIT no recoge ni envía datos personales ni de uso a nadie. Las únicas conexiones que hace por su cuenta son:
-- **Comprobar actualizaciones**: consulta `api.github.com` (Releases de este repositorio) y descarga de GitHub el nuevo `BlockIT.exe`. Solo se envía la petición HTTP normal (IP y versión de BlockIT en el User-Agent). Se puede desactivar en **Ajustes → Actualizar BlockIT automáticamente**. La [declaración de privacidad de GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) se aplica a esas peticiones.
+- **Comprobar actualizaciones**: consulta `api.github.com` (Releases de este repositorio) y descarga de GitHub el nuevo `BlockIT.exe`. Solo se envía la petición HTTP normal (IP y versión de BlockIT en el User-Agent). Se puede desactivar en **Ajustes → Al abrir BlockIT, avisar si hay una versión nueva**. La [declaración de privacidad de GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) se aplica a esas peticiones.
 - **Resolver nombres (DNS)** en la pestaña Conexiones: hace búsquedas DNS inversas de las IPs remotas con el DNS configurado en Windows. Se puede desactivar con la casilla "Resolver nombres (DNS)".
 
 Toda la información (reglas, programas aprendidos, actividad) se queda en el equipo.
@@ -46,7 +46,7 @@ Las versiones de Windows se firman con firma de código gratuita proporcionada p
 ## Publicar una versión nueva (mantenedores)
 1. Sube `<Version>` en `src/BlockIT/BlockIT.csproj` (por ejemplo, 1.0.2).
 2. Haz push a `main`. GitHub Actions compila en Windows y, si la firma está configurada, envía el `.exe` a SignPath para firmarlo (requiere aprobación manual). Después publica la Release `v1.0.2`.
-3. Los BlockIT en marcha la detectan (al arrancar y cada 6 h), se actualizan y se reinician solos.
+3. Los BlockIT avisan de la versión nueva al abrirse (y cada 6 h si siguen abiertos). Con un clic se descargan, se sustituyen y se vuelven a abrir.
 
 ---
 
@@ -56,6 +56,6 @@ BlockIT FirewApp is a free, open-source (MIT) portable front-end for the built-i
 - Live TCP connections view, real-time outbound activity (Windows Security log events 5156/5157), learning mode, notify-only mode and a protected (default-deny outbound) mode with per-program prompts.
 - Panic button (block all outbound traffic), JSON import/export, tray icon, optional start with Windows.
 - **Restore Windows** button that removes everything BlockIT changed. See *Desinstalar* above for uninstall steps.
-- Optional automatic updates from this repository's GitHub Releases.
+- Update notification from this repository's GitHub Releases; the user installs the update with one click.
 - **Privacy:** BlockIT does not collect or send personal or usage data. It only contacts GitHub to check for updates (can be disabled in Settings) and performs reverse DNS lookups in the Connections tab (can be disabled).
 - Built from source by GitHub Actions on `windows-latest`. Code signing policy: [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).

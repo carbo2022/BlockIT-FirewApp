@@ -99,8 +99,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Las novedades que muestra BlockIT al avisar de la actualización salen del mensaje del último commit
+          $msg = git log -1 --pretty=%B | Where-Object { $_ -notmatch '^(Co-Authored-By|Claude-Session):' }
+          $notes = ($msg -join "`n").Trim() + "`n`nDescarga: BlockIT.exe (portable, Windows 10/11). Política de firma de código: https://github.com/${{ github.repository }}/blob/main/CODE_SIGNING_POLICY.md"
+          Set-Content -Path notes.md -Value $notes -Encoding utf8
           gh release create "v${{ steps.ver.outputs.version }}" release/BlockIT.exe `
             --repo "${{ github.repository }}" `
             --title "BlockIT FirewApp v${{ steps.ver.outputs.version }}" `
-            --notes "Descarga: BlockIT.exe (portable, Windows 10/11). Política de firma de código: https://github.com/${{ github.repository }}/blob/main/CODE_SIGNING_POLICY.md" `
-            --generate-notes
+            --notes-file notes.md

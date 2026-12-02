@@ -33,7 +33,7 @@ namespace BlockIT.Core
         public AppMode Mode { get; set; } = AppMode.Desactivado;
         public bool StartWithWindows { get; set; }
         public bool StartMinimized { get; set; } = true;
-        public bool MinimizeToTray { get; set; } = true;
+        public bool MinimizeToTray { get; set; } = false;
         public bool AutoUpdate { get; set; } = true;
         public string UpdateUrl { get; set; } = "https://api.github.com/repos/carbo2022/BlockIT-FirewApp/releases/latest";
         public DateTime LastUpdateCheck { get; set; }
@@ -58,6 +58,9 @@ namespace BlockIT.Core
         public List<TempRule> TempRules { get; set; } = new List<TempRule>();
 
         public bool TrayHintShown { get; set; }
+
+        /// <summary>Versión del formato de configuración (para aplicar cambios de valores por defecto una vez).</summary>
+        public int ConfigVersion { get; set; } = 2;
     }
 
     public static class ConfigStore
@@ -108,6 +111,12 @@ namespace BlockIT.Core
                         if (cfg.TempRules == null) cfg.TempRules = new List<TempRule>();
                         if (string.IsNullOrWhiteSpace(cfg.UpdateUrl)) cfg.UpdateUrl = new AppConfig().UpdateUrl;
                         if (cfg.PromptSeconds < 5) cfg.PromptSeconds = 30;
+                        if (cfg.ConfigVersion < 2)
+                        {
+                            // 1.0.1: "seguir en la bandeja al cerrar" pasa a estar desactivado por defecto
+                            cfg.MinimizeToTray = false;
+                            cfg.ConfigVersion = 2;
+                        }
                         // JavaScriptSerializer devuelve las fechas en UTC: las pasamos a hora local
                         cfg.LastUpdateCheck = ToLocal(cfg.LastUpdateCheck);
                         foreach (var l in cfg.Learned)

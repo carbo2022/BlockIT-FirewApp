@@ -32,13 +32,14 @@ namespace BlockIT.UI
         private readonly TabControl _tabs = new TabControl { Dock = DockStyle.Fill };
         private readonly Label _modeLabel = new Label();
         private readonly Button _panicButton = new Button();
+        private readonly Button _updateButton = new Button();
         private readonly ToolStripStatusLabel _statusText = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
         private readonly ToolStripStatusLabel _statusRules = new ToolStripStatusLabel();
         private readonly ToolStripStatusLabel _statusVersion = new ToolStripStatusLabel();
 
         private readonly WinTimer _uiTimer = new WinTimer { Interval = 500 };
         private readonly WinTimer _slowTimer = new WinTimer { Interval = 30000 };
-        private readonly WinTimer _updateTimer = new WinTimer { Interval = 15000 };
+        private readonly WinTimer _updateTimer = new WinTimer { Interval = 3000 };
 
         private TabPage _tabRules, _tabConn, _tabActivity, _tabLearn, _tabSettings;
         private ToolStripMenuItem _trayPanic;
@@ -160,7 +161,7 @@ namespace BlockIT.UI
 
         private void BuildHeader()
         {
-            var header = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = Ui.HeaderBack };
+            var header = new Panel { Dock = DockStyle.Top, Height = Ui.S(64), BackColor = Ui.HeaderBack };
 
             var pic = new PictureBox
             {
@@ -201,12 +202,38 @@ namespace BlockIT.UI
             header.Controls.Add(title);
             header.Controls.Add(_modeLabel);
             header.Controls.Add(_panicButton);
-            header.Resize += (s, e) => _panicButton.Location = new Point(header.ClientSize.Width - _panicButton.Width - 14, 13);
+
+            _updateButton.Visible = false;
+            _updateButton.FlatStyle = FlatStyle.Flat;
+            _updateButton.FlatAppearance.BorderSize = 0;
+            _updateButton.ForeColor = Color.White;
+            _updateButton.BackColor = Ui.Orange;
+            _updateButton.Font = Ui.BoldFont;
+            _updateButton.Size = new Size(Ui.S(190), Ui.S(38));
+            _updateButton.Image = Ui.Glyph(G.Download, Color.White, 16);
+            _updateButton.ImageAlign = ContentAlignment.MiddleLeft;
+            _updateButton.TextImageRelation = TextImageRelation.ImageBeforeText;
+            _updateButton.Padding = new Padding(8, 0, 8, 0);
+            _updateButton.Cursor = Cursors.Hand;
+            _updateButton.Click += (s, e) => AskUpdate();
+            header.Controls.Add(_updateButton);
+            _header = header;
+            header.Resize += (s, e) => PositionHeaderButtons();
 
             var tip = new ToolTip();
             tip.SetToolTip(_panicButton, "Bloquea todo el tráfico saliente del equipo al momento. Vuelve a pulsar para restaurarlo.");
 
             Controls.Add(header);
+        }
+
+        private Panel _header;
+
+        private void PositionHeaderButtons()
+        {
+            if (_header == null) return;
+            int y = (_header.ClientSize.Height - _panicButton.Height) / 2;
+            _panicButton.Location = new Point(_header.ClientSize.Width - _panicButton.Width - 14, y);
+            _updateButton.Location = new Point(_panicButton.Left - _updateButton.Width - 10, y);
         }
 
         private void BuildTabs()
@@ -266,6 +293,11 @@ namespace BlockIT.UI
             _tray.Text = Program.AppName;
             _tray.Visible = true;
             _tray.DoubleClick += (s, e) => ShowMain();
+            _tray.BalloonTipClicked += (s, e) =>
+            {
+                if (_pendingUpdate != null && !_installingUpdate) AskUpdate();
+                else ShowMain();
+            };
 
             var menu = new ContextMenuStrip();
             var open = new ToolStripMenuItem("Abrir BlockIT", null, (s, e) => ShowMain()) { Font = new Font(menu.Font, FontStyle.Bold) };
@@ -309,6 +341,16 @@ namespace BlockIT.UI
                     ConfigStore.Save(_cfg);
                 }
                 return;
+            }
+            if (!_exiting && e.CloseReason == CloseReason.UserClosing && _cfg.Mode == AppMode.Protegido)
+            {
+                if (MessageBox.Show(this,
+                        "Estás en modo Protegido: los programas sin permiso seguirán bloqueados aunque cierres BlockIT, pero no te avisará de ninguno.\n\n¿Cerrar BlockIT?",
+                        Program.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                {
+                    e.Cancel = true;
+                    return;
+                }
             }
             if (!_exiting)
             {
@@ -589,17 +631,19 @@ namespace BlockIT.UI
         }
 
         private bool _checkingUpdate;
+        private bool _installingUpdate;
+        private UpdateInfo _pendingUpdate;
 
         private void UpdateTick()
         {
-            // Primera comprobación a los 15 s del arranque; después cada 6 horas.
+            // Primera comprobación nada más abrir; después cada 6 horas.
             _updateTimer.Interval = 6 * 60 * 60 * 1000;
             if (_cfg.AutoUpdate) CheckForUpdates(manual: false);
         }
 
         private void CheckForUpdates(bool manual)
         {
-            if (_checkingUpdate) return;
+            if (_checkingUpdate || _installingUpdate) return;
             _checkingUpdate = true;
             string url = _cfg.UpdateUrl;
             if (manual) SetUpdateStatus("Buscando actualizaciones...");
@@ -630,31 +674,98 @@ namespace BlockIT.UI
                         return;
                     }
 
-                    // Hay versión nueva: se instala sola.
-                    SetUpdateStatus("Descargando la versión " + info.Version.ToString(3) + "...");
-                    Balloon("Actualizando BlockIT", "Instalando la versión " + info.Version.ToString(3) + ". Se volverá a abrir sola.", ToolTipIcon.Info);
-                    InstallUpdate(info);
+                    bool isNew = _pendingUpdate == null || _pendingUpdate.Version != info.Version;
+                    _pendingUpdate = info;
+                    ShowUpdateButton();
+                    SetUpdateStatus("Hay una versión nueva: " + info.Version.ToString(3) + ".");
+
+                    if (manual || (Visible && isNew))
+                        AskUpdate();
+                    else if (isNew)
+                        Balloon("Nueva versión de BlockIT", "Está disponible la versión " + info.Version.ToString(3) + ". Haz clic aquí para actualizar.", ToolTipIcon.Info);
                 }));
             });
         }
 
+        private void ShowUpdateButton()
+        {
+            if (_pendingUpdate == null) { _updateButton.Visible = false; return; }
+            _updateButton.Text = "Actualizar a " + _pendingUpdate.Version.ToString(3);
+            _updateButton.Visible = true;
+            _updateButton.Enabled = !_installingUpdate;
+            _updateButton.Parent?.PerformLayout();
+            PositionHeaderButtons();
+        }
+
+        /// <summary>Pregunta si actualizar ahora, mostrando las novedades.</summary>
+        private void AskUpdate()
+        {
+            var info = _pendingUpdate;
+            if (info == null || _installingUpdate) return;
+            ShowMain();
+
+            string notes = CleanNotes(info.Notes);
+            string msg = "Hay una versión nueva de BlockIT FirewApp.\n\n" +
+                         "Tu versión: " + Updater.CurrentVersionText + "\n" +
+                         "Nueva versión: " + info.Version.ToString(3) + "\n";
+            if (notes.Length > 0) msg += "\nNovedades:\n" + notes + "\n";
+            msg += "\n¿Actualizar ahora? BlockIT se cerrará y se volverá a abrir solo en unos segundos. Tus reglas no se tocan.";
+
+            if (MessageBox.Show(this, msg, "Actualización disponible - " + Program.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                InstallUpdate(info);
+        }
+
+        /// <summary>Notas de la versión en texto limpio y corto (sin firmas de commits ni enlaces).</summary>
+        private static string CleanNotes(string notes)
+        {
+            if (string.IsNullOrWhiteSpace(notes)) return "";
+            var lines = notes.Replace("\r", "").Split('\n')
+                .Select(l => l.Trim())
+                .Where(l => l.Length > 0 &&
+                            !l.StartsWith("Co-Authored-By", StringComparison.OrdinalIgnoreCase) &&
+                            !l.StartsWith("Claude-Session", StringComparison.OrdinalIgnoreCase) &&
+                            !l.StartsWith("**Full Changelog", StringComparison.OrdinalIgnoreCase) &&
+                            !l.StartsWith("## What's Changed", StringComparison.OrdinalIgnoreCase) &&
+                            !l.StartsWith("Descarga:", StringComparison.OrdinalIgnoreCase) &&
+                            !l.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                .Select(l => l.TrimStart('#', ' ').Replace("**", ""))
+                .ToList();
+            string text = string.Join("\n", lines);
+            if (text.Length > 700) text = text.Substring(0, 700).TrimEnd() + "...";
+            return text;
+        }
+
         private void InstallUpdate(UpdateInfo info)
         {
+            if (_installingUpdate) return;
+            _installingUpdate = true;
+            bool minimized = !Visible;
+            _updateButton.Enabled = false;
+            _updateButton.Text = "Descargando...";
+            SetStatus("Descargando la versión " + info.Version.ToString(3) + "...");
+            SetUpdateStatus("Descargando la versión " + info.Version.ToString(3) + "...");
+            UseWaitCursor = true;
+
             Task.Run(() =>
             {
                 string err;
-                bool ok = Updater.DownloadAndApply(info, out err);
+                bool ok = Updater.DownloadAndApply(info, minimized, out err);
                 return Tuple.Create(ok, err);
             }).ContinueWith(t =>
             {
                 if (IsDisposed) return;
                 BeginInvoke(new Action(() =>
                 {
+                    UseWaitCursor = false;
                     bool ok = !t.IsFaulted && t.Result.Item1;
                     if (!ok)
                     {
+                        _installingUpdate = false;
                         string err = t.IsFaulted ? t.Exception?.GetBaseException().Message : t.Result.Item2;
                         SetUpdateStatus("Error al actualizar: " + err);
+                        SetStatus("Error al actualizar");
+                        ShowUpdateButton();
+                        MessageBox.Show(this, "No se pudo actualizar:\n" + err + "\n\nPuedes volver a intentarlo más tarde.", Program.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         return;
                     }
                     // La versión nueva ya está arrancando y espera a que esta se cierre.
