@@ -11,6 +11,12 @@ namespace BlockIT.Core
         public static string SystemTool(string exe) =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), exe);
 
+        private static Encoding OemEncoding()
+        {
+            try { return Encoding.GetEncoding(System.Globalization.CultureInfo.CurrentCulture.TextInfo.OEMCodePage); }
+            catch { return Encoding.Default; }
+        }
+
         public static int Run(string exe, string arguments, out string output, int timeoutMs = 30000)
         {
             output = "";
@@ -22,7 +28,10 @@ namespace BlockIT.Core
                     CreateNoWindow = true,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
-                    WindowStyle = ProcessWindowStyle.Hidden
+                    WindowStyle = ProcessWindowStyle.Hidden,
+                    // Las herramientas de consola escriben en la página de códigos OEM (850 en español)
+                    StandardOutputEncoding = OemEncoding(),
+                    StandardErrorEncoding = OemEncoding()
                 };
                 using (var p = Process.Start(psi))
                 {
