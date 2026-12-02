@@ -793,10 +793,23 @@ namespace BlockIT.UI
 
         internal static void OpenLocation(string path)
         {
+            if (string.IsNullOrEmpty(path) || path == "System") return;
             try
             {
                 if (File.Exists(path))
+                {
                     Process.Start("explorer.exe", "/select,\"" + path + "\"");
+                    return;
+                }
+                // El programa ya no existe: abrimos la carpeta más cercana que sí exista
+                string dir = Path.GetDirectoryName(path);
+                while (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                    dir = Path.GetDirectoryName(dir);
+                if (!string.IsNullOrEmpty(dir))
+                    Process.Start("explorer.exe", "\"" + dir + "\"");
+                else
+                    MessageBox.Show("No existe el programa ni ninguna de sus carpetas:\n" + path, Program.AppName,
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex) { Log.Error("Abrir ubicación", ex); }
         }
