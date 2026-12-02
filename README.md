@@ -7,7 +7,7 @@ Firewall portable para Windows 10/11 (un solo `BlockIT.exe`, sin instalación). 
 **[Descargar la última versión](https://github.com/carbo2022/BlockIT-FirewApp/releases/latest)** · [Política de firma de código](CODE_SIGNING_POLICY.md) · [Licencia MIT](LICENSE)
 
 ## Qué hace
-- **Reglas**: arrastra carpetas o programas y BlockIT busca todos los `.exe` (también en subcarpetas). Eliges cuáles bloquear o permitir, de entrada, de salida o en ambas direcciones. Todas sus reglas llevan el prefijo `BlockIT |` y el grupo `BlockIT`, así que nunca toca reglas ajenas.
+- **Reglas**: arrastra carpetas o programas y BlockIT busca todos los `.exe` (también en subcarpetas). Eliges cuáles bloquear o permitir, de entrada, de salida o en ambas direcciones. Todas sus reglas llevan el prefijo `BlockIT -` y el grupo `BlockIT`, así que nunca toca reglas ajenas.
 - **Conexiones activas**: conexiones TCP abiertas ahora mismo (programa, IP, nombre DNS y puerto), con bloqueo en un clic.
 - **Actividad**: conexiones salientes en tiempo real, permitidas y bloqueadas (registro de Seguridad de Windows, eventos 5156/5157).
 - **Modos**:
@@ -52,7 +52,7 @@ Las versiones de Windows se firman con firma de código gratuita proporcionada p
 
 ## English summary
 BlockIT FirewApp is a free, open-source (MIT) portable front-end for the built-in Windows Firewall:
-- Drag & drop folders/programs to create allow/block rules (recursive `.exe` search with preview). Rules are tagged `BlockIT |` / group `BlockIT`, so third-party rules are never touched.
+- Drag & drop folders/programs to create allow/block rules (recursive `.exe` search with preview). Rules are tagged `BlockIT -` / group `BlockIT`, so third-party rules are never touched.
 - Live TCP connections view, real-time outbound activity (Windows Security log events 5156/5157), learning mode, notify-only mode and a protected (default-deny outbound) mode with per-program prompts.
 - Panic button (block all outbound traffic), JSON import/export, tray icon, optional start with Windows.
 - **Restore Windows** button that removes everything BlockIT changed. See *Desinstalar* above for uninstall steps.

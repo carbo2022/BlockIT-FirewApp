@@ -29,14 +29,14 @@ namespace BlockIT.Core
     /// <summary>
     /// Acceso al Firewall de Windows mediante su API COM (HNetCfg.FwPolicy2).
     /// Todas las reglas de BlockIT llevan el grupo "BlockIT" (o "BlockIT Sistema")
-    /// y el prefijo "BlockIT | " en el nombre, así nunca tocamos reglas ajenas.
+    /// y el prefijo "BlockIT - " en el nombre (el firewall no admite "|" en los nombres), así nunca tocamos reglas ajenas.
     /// </summary>
     public static class FirewallManager
     {
         public const string Group = "BlockIT";
         public const string SystemGroup = "BlockIT Sistema";
-        public const string Prefix = "BlockIT | ";
-        public const string PanicRuleName = "BlockIT | PANICO | Salida | Todo el trafico";
+        public const string Prefix = "BlockIT - ";
+        public const string PanicRuleName = "BlockIT - PANICO - Salida - Todo el trafico";
 
         private const int ProfilesAll = 0x7FFFFFFF;
         private const int ProtocolAny = 256;
@@ -52,7 +52,7 @@ namespace BlockIT.Core
         public static string RuleName(string path, FwDirection dir, FwAction action, bool temporary = false)
         {
             string act = temporary ? "Temporal" : (action == FwAction.Bloquear ? "Bloquear" : "Permitir");
-            return Prefix + act + " | " + dir + " | " + path;
+            return Prefix + act + " - " + dir + " - " + path;
         }
 
         public static bool IsAvailable(out string error)
