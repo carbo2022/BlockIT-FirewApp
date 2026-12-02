@@ -48,6 +48,9 @@ namespace BlockIT.UI
             _cfg = ConfigStore.Load();
             _allowVisible = !startMinimized;
 
+            // Creamos el handle desde el principio para poder usar BeginInvoke aunque la ventana empiece oculta.
+            var unused = Handle;
+
             Text = Program.AppName;
             Icon = Icons.Normal;
             Font = Ui.BaseFont;
@@ -73,8 +76,6 @@ namespace BlockIT.UI
             _slowTimer.Tick += (s, e) => SlowTick();
             _updateTimer.Tick += (s, e) => UpdateTick();
 
-            // Forzamos la creación del handle para poder usar BeginInvoke aunque la ventana empiece oculta.
-            var unused = Handle;
             Initialize(startMinimized);
         }
 

@@ -127,12 +127,12 @@ namespace BlockIT.Core
             }
         }
 
-        /// <summary>Quita cualquier regla de BlockIT para ese programa y dirección (sea de bloquear o permitir).</summary>
+        /// <summary>Quita cualquier regla de BlockIT para ese programa y dirección (sea de bloquear, permitir o temporal).</summary>
         public static void RemoveForApp(string path, FwDirection dir)
         {
-            foreach (var r in GetRules(true).Where(r =>
-                         r.Direction == dir && string.Equals(r.Path, path, StringComparison.OrdinalIgnoreCase) && !r.IsPanic))
-                RemoveByName(r.Name);
+            RemoveByName(RuleName(path, dir, FwAction.Bloquear));
+            RemoveByName(RuleName(path, dir, FwAction.Permitir));
+            RemoveByName(RuleName(path, dir, FwAction.Permitir, temporary: true));
         }
 
         public static string AddRule(string path, FwDirection dir, FwAction action, bool enabled = true,

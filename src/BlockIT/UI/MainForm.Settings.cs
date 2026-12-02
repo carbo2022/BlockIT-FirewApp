@@ -74,7 +74,7 @@ namespace BlockIT.UI
 
             // ---- Mantenimiento
             var gMaint = Group("Mantenimiento");
-            var mFlow = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Dock = DockStyle.Fill, Padding = new Padding(8, 4, 8, 4) };
+            var mFlow = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Location = new Point(10, 24), Font = Ui.BaseFont, Padding = new Padding(4, 4, 4, 0) };
             var restore = Ui.Btn("Restaurar Windows (quitar todo lo de BlockIT)", (s, e) => RestoreWindows());
             restore.ForeColor = Ui.Red;
             mFlow.Controls.Add(restore);
@@ -184,7 +184,7 @@ namespace BlockIT.UI
         {
             return new FlowLayoutPanel
             {
-                Dock = DockStyle.Fill,
+                Location = new Point(10, 24),
                 FlowDirection = FlowDirection.TopDown,
                 WrapContents = false,
                 AutoSize = true,

@@ -136,7 +136,7 @@ namespace BlockIT.Core
                 sb.AppendLine("if errorlevel 1 goto fail");
                 sb.AppendLine("del /f /q \"" + tmpExe + "\" >nul 2>&1");
                 sb.AppendLine("del /f /q \"" + backup + "\" >nul 2>&1");
-                sb.AppendLine("start \"\" \"" + exe + "\" --updated");
+                sb.AppendLine("start \"\" \"" + exe + "\" --updated --minimized");
                 sb.AppendLine("goto end");
                 sb.AppendLine(":fail");
                 sb.AppendLine("start \"\" \"" + exe + "\"");
