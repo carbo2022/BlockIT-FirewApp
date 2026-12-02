@@ -18,6 +18,7 @@ namespace BlockIT.UI
         private readonly DBListView _lvRules = new DBListView { Dock = DockStyle.Fill, AllowDrop = true };
         private readonly TextBox _rulesFilter = new TextBox { Width = 200, Margin = new Padding(2, 3, 6, 0) };
         private readonly CheckBox _showSystem = new CheckBox { Text = "Ver reglas de sistema", AutoSize = true, Margin = new Padding(8, 6, 6, 0) };
+        private readonly CheckBox _showExternal = new CheckBox { Text = "Ver reglas de otros programas (FAB...)", AutoSize = true, Checked = true, Margin = new Padding(8, 6, 6, 0) };
 
         private class RuleExport
         {
@@ -50,13 +51,15 @@ namespace BlockIT.UI
             bar.Controls.Add(Ui.Inline("Buscar:"));
             bar.Controls.Add(_rulesFilter);
             bar.Controls.Add(_showSystem);
+            bar.Controls.Add(_showExternal);
 
-            var hint = Ui.Hint("Arrastra aquí carpetas o programas: BlockIT buscará todos los .exe (también en subcarpetas) y podrás elegir cuáles bloquear o permitir.");
+            var hint = Ui.Hint("Arrastra aquí carpetas o programas: BlockIT buscará todos los .exe (también en subcarpetas) y podrás elegir cuáles bloquear o permitir. Las reglas de tipo \"FAB\" o \"Externa\" las creó otro programa.");
 
             var menu = new ContextMenuStrip();
             menu.Items.Add("Bloquear / Permitir", null, (s, e) => ToggleSelectedAction());
             menu.Items.Add("Activar / Desactivar", null, (s, e) => ToggleSelectedEnabled());
             menu.Items.Add("Eliminar", null, (s, e) => RemoveSelectedRules());
+            menu.Items.Add("Pasar a BlockIT (reglas de otros programas)", null, (s, e) => AdoptSelected());
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Abrir ubicación del archivo", null, (s, e) =>
             {
@@ -76,6 +79,7 @@ namespace BlockIT.UI
             _lvRules.ColumnClick += (s, e) => SortRules(e.Column);
             _rulesFilter.TextChanged += (s, e) => FillRulesList();
             _showSystem.CheckedChanged += (s, e) => FillRulesList();
+            _showExternal.CheckedChanged += (s, e) => FillRulesList();
 
             page.Controls.Add(_lvRules);
             page.Controls.Add(hint);
@@ -95,7 +99,7 @@ namespace BlockIT.UI
 
         private void RefreshRules()
         {
-            Task.Run(() => FirewallManager.GetRules(true)).ContinueWith(t =>
+            Task.Run(() => FirewallManager.GetRules(includeSystem: true, includeExternal: true)).ContinueWith(t =>
             {
                 if (IsDisposed) return;
                 BeginInvoke(new Action(() =>
@@ -120,6 +124,7 @@ namespace BlockIT.UI
 
         private string RuleType(FwRuleInfo r)
         {
+            if (r.IsExternal) return r.Origin == "FAB" ? "FAB" : "Externa" + (r.Origin != "Externa" ? " (" + r.Origin + ")" : "");
             if (r.IsPanic) return "Pánico";
             if (r.IsSystem) return "Sistema";
             if (r.IsTemporary)
@@ -135,6 +140,7 @@ namespace BlockIT.UI
             string filter = _rulesFilter.Text.Trim();
             IEnumerable<FwRuleInfo> rows = _rules;
             if (!_showSystem.Checked) rows = rows.Where(r => !r.IsSystem);
+            if (!_showExternal.Checked) rows = rows.Where(r => !r.IsExternal);
             if (filter.Length > 0)
                 rows = rows.Where(r => (r.Path ?? "").IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0);
 
@@ -151,7 +157,7 @@ namespace BlockIT.UI
             }
             rows = _sortDesc ? rows.OrderByDescending(key, StringComparer.OrdinalIgnoreCase) : rows.OrderBy(key, StringComparer.OrdinalIgnoreCase);
 
-            var selected = new HashSet<string>(SelectedRules().Select(r => r.Name));
+            var selected = new HashSet<string>(SelectedRules().Select(RuleKey));
             _lvRules.BeginUpdate();
             _lvRules.Items.Clear();
             foreach (var r in rows)
@@ -167,14 +173,15 @@ namespace BlockIT.UI
                 it.SubItems.Add(string.IsNullOrEmpty(r.Path) ? "(todo el tráfico)" : r.Path);
                 it.ForeColor = !r.Enabled ? Ui.Gray : r.Action == FwAction.Bloquear ? Ui.Red : Ui.Green;
                 if (r.IsPanic) it.Font = Ui.BoldFont;
-                if (selected.Contains(r.Name)) it.Selected = true;
+                if (selected.Contains(RuleKey(r))) it.Selected = true;
                 _lvRules.Items.Add(it);
             }
             _lvRules.EndUpdate();
 
-            int blocked = _rules.Count(r => r.Action == FwAction.Bloquear && !r.IsSystem);
-            int allowed = _rules.Count(r => r.Action == FwAction.Permitir && !r.IsSystem);
-            _statusRules.Text = blocked + " bloqueadas · " + allowed + " permitidas";
+            int blocked = _rules.Count(r => r.Action == FwAction.Bloquear && !r.IsSystem && !r.IsExternal);
+            int allowed = _rules.Count(r => r.Action == FwAction.Permitir && !r.IsSystem && !r.IsExternal);
+            int external = _rules.Count(r => r.IsExternal);
+            _statusRules.Text = blocked + " bloqueadas · " + allowed + " permitidas" + (external > 0 ? " · " + external + " de otros programas" : "");
         }
 
         private void LoadSignersAsync(IEnumerable<string> paths)
@@ -200,6 +207,8 @@ namespace BlockIT.UI
                 }));
             });
         }
+
+        private static string RuleKey(FwRuleInfo r) => r.Name + "|" + r.RawPath + "|" + (int)r.Direction + "|" + (int)r.Action;
 
         private List<FwRuleInfo> SelectedRules() =>
             _lvRules.SelectedItems.Cast<ListViewItem>().Select(i => i.Tag as FwRuleInfo).Where(r => r != null).ToList();
@@ -283,9 +292,20 @@ namespace BlockIT.UI
         {
             var sel = SelectedRules().Where(r => !r.IsPanic).ToList();
             if (sel.Count == 0 || _busy) return;
+            int ext = sel.Count(r => r.IsExternal);
+            if (ext > 0 && MessageBox.Show(this,
+                    ext + " de las reglas seleccionadas las creó otro programa (FAB u otro).\n\n" +
+                    "Para cambiarlas, BlockIT creará su propia regla con la acción contraria y borrará la original. ¿Continuar?",
+                    Program.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             RunBg("Cambiando " + sel.Count + " reglas...", () =>
             {
-                foreach (var r in sel) FirewallManager.ToggleAction(r);
+                foreach (var r in sel)
+                {
+                    if (r.IsExternal)
+                        FirewallManager.AdoptExternal(r, r.Action == FwAction.Bloquear ? FwAction.Permitir : FwAction.Bloquear);
+                    else
+                        FirewallManager.ToggleAction(r);
+                }
             }, RefreshRules);
         }
 
@@ -295,7 +315,7 @@ namespace BlockIT.UI
             if (sel.Count == 0 || _busy) return;
             RunBg("Cambiando " + sel.Count + " reglas...", () =>
             {
-                foreach (var r in sel) FirewallManager.SetEnabled(r.Name, !r.Enabled);
+                foreach (var r in sel) FirewallManager.SetEnabledExact(r, !r.Enabled);
             }, RefreshRules);
         }
 
@@ -303,22 +323,51 @@ namespace BlockIT.UI
         {
             var sel = SelectedRules();
             if (sel.Count == 0 || _busy) return;
-            if (MessageBox.Show(this, "¿Eliminar " + sel.Count + " regla(s) del Firewall de Windows?", Program.AppName,
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            int ext = sel.Count(r => r.IsExternal);
+            string msg = "¿Eliminar " + sel.Count + " regla(s) del Firewall de Windows?";
+            if (ext > 0) msg += "\n\n" + ext + " de ellas las creó otro programa (FAB u otro). También se borrarán.";
+            if (MessageBox.Show(this, msg, Program.AppName,
+                    MessageBoxButtons.YesNo, ext > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Question) != DialogResult.Yes) return;
             RunBg("Eliminando reglas...", () =>
             {
                 foreach (var r in sel)
                 {
-                    FirewallManager.RemoveByName(r.Name);
+                    if (r.IsExternal) FirewallManager.RemoveExact(r);
+                    else FirewallManager.RemoveByName(r.Name);
                     _cfg.TempRules.RemoveAll(x => x.Name == r.Name);
                 }
             }, RefreshRules);
         }
 
+        private void AdoptSelected()
+        {
+            var sel = SelectedRules().Where(r => r.IsExternal).ToList();
+            if (sel.Count == 0 || _busy)
+            {
+                if (!_busy) MessageBox.Show(this, "Selecciona reglas de tipo \"FAB\" o \"Externa\".", Program.AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (MessageBox.Show(this, "¿Pasar " + sel.Count + " regla(s) a BlockIT?\n\nSe creará la regla equivalente de BlockIT y se borrará la original del otro programa.",
+                    Program.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            int errors = 0;
+            RunBg("Pasando reglas a BlockIT...", () =>
+            {
+                foreach (var r in sel)
+                {
+                    try { FirewallManager.AdoptExternal(r); }
+                    catch (Exception ex) { errors++; Log.Error("Pasar a BlockIT " + r.Name, ex); }
+                }
+            }, () =>
+            {
+                RefreshRules();
+                SetStatus(sel.Count - errors + " reglas pasadas a BlockIT" + (errors > 0 ? ", " + errors + " con error (ver BlockIT.log)" : "") + ".");
+            });
+        }
+
         private void RemoveAllRules()
         {
             if (_busy) return;
-            int n = _rules.Count(r => !r.IsSystem);
+            int n = _rules.Count(r => !r.IsSystem && !r.IsExternal);
             if (n == 0) return;
             if (MessageBox.Show(this, "¿Eliminar TODAS las reglas creadas por BlockIT (" + n + ")?\n\nLas reglas propias de Windows y de otros programas no se tocan.",
                     Program.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
@@ -334,7 +383,7 @@ namespace BlockIT.UI
 
         private void ExportRules()
         {
-            var data = _rules.Where(r => !r.IsSystem && !r.IsPanic && !r.IsTemporary)
+            var data = _rules.Where(r => !r.IsSystem && !r.IsPanic && !r.IsTemporary && !r.IsExternal)
                 .Select(r => new RuleExport { Path = r.Path, Direction = (int)r.Direction, Action = (int)r.Action, Enabled = r.Enabled })
                 .ToList();
             if (data.Count == 0)

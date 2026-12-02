@@ -24,6 +24,12 @@ namespace BlockIT.Core
         public bool IsTemporary => Name != null && Name.StartsWith(FirewallManager.Prefix + "Temporal");
         public bool IsSystem => Group == FirewallManager.SystemGroup;
         public bool IsPanic => Name == FirewallManager.PanicRuleName;
+
+        /// <summary>Regla creada por otro programa (FAB, un instalador, a mano...). BlockIT no la toca sin confirmación.</summary>
+        public bool IsExternal { get; set; }
+        /// <summary>Ruta del programa tal como está guardada en la regla (puede llevar %variables%).</summary>
+        public string RawPath { get; set; }
+        public string Origin { get; set; }
     }
 
     /// <summary>
@@ -71,8 +77,12 @@ namespace BlockIT.Core
             }
         }
 
-        /// <summary>Devuelve las reglas creadas por BlockIT.</summary>
-        public static List<FwRuleInfo> GetRules(bool includeSystem = true)
+        /// <summary>
+        /// Devuelve las reglas creadas por BlockIT y, si se pide, también las reglas de programas
+        /// creadas por otros (Firewall App Blocker, instaladores, a mano...). Las reglas propias de
+        /// Windows (grupos "@FirewallAPI..." / "@{...}") no se incluyen.
+        /// </summary>
+        public static List<FwRuleInfo> GetRules(bool includeSystem = true, bool includeExternal = false)
         {
             var list = new List<FwRuleInfo>();
             lock (Sync)
@@ -83,19 +93,36 @@ namespace BlockIT.Core
                     try
                     {
                         string g = r.Grouping;
-                        if (g == null) continue;
-                        bool ours = g == Group || (includeSystem && g == SystemGroup);
-                        if (!ours) continue;
                         string name = r.Name;
-                        if (name == null || !name.StartsWith(Prefix)) continue;
+                        if (name == null) continue;
+                        bool ours = (g == Group || g == SystemGroup) && name.StartsWith(Prefix);
+                        if (ours)
+                        {
+                            if (g == SystemGroup && !includeSystem) continue;
+                        }
+                        else
+                        {
+                            if (!includeExternal) continue;
+                            if (!string.IsNullOrEmpty(g) && g.StartsWith("@")) continue; // reglas de Windows
+                        }
+
+                        string raw = (string)r.ApplicationName ?? "";
+                        if (!ours && raw.Length == 0) continue; // solo reglas de programas
+
+                        string desc = null;
+                        if (!ours) { try { desc = r.Description; } catch { } }
+
                         list.Add(new FwRuleInfo
                         {
                             Name = name,
-                            Path = (string)r.ApplicationName ?? "",
+                            RawPath = raw,
+                            Path = ours ? raw : ExpandPath(raw),
                             Direction = (FwDirection)(int)r.Direction,
                             Action = (FwAction)(int)r.Action,
                             Enabled = (bool)r.Enabled,
-                            Group = g
+                            Group = g ?? "",
+                            IsExternal = !ours,
+                            Origin = ours ? "BlockIT" : GuessOrigin(name, g, desc)
                         });
                     }
                     catch (Exception ex)
@@ -105,6 +132,82 @@ namespace BlockIT.Core
                 }
             }
             return list;
+        }
+
+        private static string ExpandPath(string raw)
+        {
+            try { return Environment.ExpandEnvironmentVariables(raw); } catch { return raw; }
+        }
+
+        private static string GuessOrigin(string name, string group, string description)
+        {
+            string all = (name + " " + group + " " + description).ToLowerInvariant();
+            // Firewall App Blocker (Sordum) usa nombres que empiezan por "- "
+            if (all.Contains("firewall app blocker") || all.Contains("sordum") || name.StartsWith("- ")) return "FAB";
+            if (!string.IsNullOrEmpty(group)) return group;
+            return "Externa";
+        }
+
+        /// <summary>Busca la regla exacta (nombre + programa + dirección + acción), aunque haya varias con el mismo nombre.</summary>
+        private static dynamic FindExact(dynamic p, FwRuleInfo info, out int sameName)
+        {
+            sameName = 0;
+            dynamic found = null;
+            foreach (dynamic r in (IEnumerable)p.Rules)
+            {
+                string name = r.Name;
+                if (name != info.Name) continue;
+                sameName++;
+                if (found != null) continue;
+                string app = (string)r.ApplicationName ?? "";
+                if (string.Equals(app, info.RawPath ?? info.Path ?? "", StringComparison.OrdinalIgnoreCase) &&
+                    (int)r.Direction == (int)info.Direction && (int)r.Action == (int)info.Action)
+                    found = r;
+            }
+            return found;
+        }
+
+        /// <summary>Activa o desactiva exactamente esa regla (sirve también para reglas externas).</summary>
+        public static void SetEnabledExact(FwRuleInfo info, bool enabled)
+        {
+            lock (Sync)
+            {
+                dynamic p = Policy();
+                int same;
+                dynamic r = FindExact(p, info, out same);
+                if (r == null) throw new InvalidOperationException("No se encuentra la regla \"" + info.Name + "\"");
+                r.Enabled = enabled;
+            }
+        }
+
+        /// <summary>Elimina exactamente esa regla (sirve también para reglas externas con nombres repetidos).</summary>
+        public static void RemoveExact(FwRuleInfo info)
+        {
+            lock (Sync)
+            {
+                dynamic p = Policy();
+                int same;
+                dynamic r = FindExact(p, info, out same);
+                if (r == null) return;
+                if (same > 1)
+                {
+                    // Hay varias reglas con ese nombre: le ponemos uno único y la quitamos por él.
+                    string unique = "BlockIT-borrar-" + Guid.NewGuid().ToString("N");
+                    r.Name = unique;
+                    p.Rules.Remove(unique);
+                }
+                else
+                {
+                    p.Rules.Remove(info.Name);
+                }
+            }
+        }
+
+        /// <summary>Convierte una regla externa en regla de BlockIT (crea la equivalente y borra la original).</summary>
+        public static void AdoptExternal(FwRuleInfo info, FwAction? newAction = null)
+        {
+            AddRule(info.Path, info.Direction, newAction ?? info.Action, info.Enabled);
+            RemoveExact(info);
         }
 
         private static bool Exists(dynamic p, string name)
