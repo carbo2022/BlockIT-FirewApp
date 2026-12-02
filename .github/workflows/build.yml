@@ -1,0 +1,72 @@
+name: Compilar y publicar
+
+# Cada push a main compila BlockIT.exe en un Windows real.
+# Si la <Version> del .csproj es nueva, se publica como Release y
+# todos los BlockIT instalados se actualizan solos.
+
+on:
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Leer versión
+        id: ver
+        shell: pwsh
+        run: |
+          [xml]$p = Get-Content src/BlockIT/BlockIT.csproj
+          $v = ($p.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+          if (-not $v) { throw "No se encuentra <Version> en el .csproj" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Versión: $v"
+
+      - name: Compilar
+        run: dotnet build src/BlockIT/BlockIT.csproj -c Release -o out -warnaserror:CS0103,CS0246,CS1061
+
+      - name: Comprobar el ejecutable
+        shell: pwsh
+        run: |
+          $f = Get-Item out/BlockIT.exe
+          $info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($f.FullName)
+          Write-Host "BlockIT.exe $($f.Length) bytes, versión $($info.FileVersion)"
+          if ($f.Length -lt 20KB) { throw "El ejecutable es demasiado pequeño" }
+
+      - name: Guardar artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlockIT-${{ steps.ver.outputs.version }}
+          path: out/BlockIT.exe
+
+      - name: ¿Ya existe esta versión?
+        if: github.ref == 'refs/heads/main'
+        id: exists
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "v${{ steps.ver.outputs.version }}" --repo "${{ github.repository }}" *> $null
+          if ($LASTEXITCODE -eq 0) { "exists=true" >> $env:GITHUB_OUTPUT } else { "exists=false" >> $env:GITHUB_OUTPUT }
+          exit 0
+
+      - name: Publicar versión nueva
+        if: github.ref == 'refs/heads/main' && steps.exists.outputs.exists == 'false'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.ver.outputs.version }}" out/BlockIT.exe `
+            --repo "${{ github.repository }}" `
+            --title "BlockIT FirewApp v${{ steps.ver.outputs.version }}" `
+            --generate-notes

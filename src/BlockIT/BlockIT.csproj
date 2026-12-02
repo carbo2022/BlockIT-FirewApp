@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>BlockIT</RootNamespace>
+    <AssemblyName>BlockIT</AssemblyName>
+    <ApplicationIcon>Resources\blockit.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.0.0</Version>
+    <Product>BlockIT FirewApp</Product>
+    <Company>SATYCOM</Company>
+    <Copyright>SATYCOM</Copyright>
+    <Description>BlockIT FirewApp - Firewall portable para Windows</Description>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>es</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Xml.Linq" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\blockit.ico" LogicalName="BlockIT.blockit.ico" />
+    <EmbeddedResource Include="Resources\blockit_panic.ico" LogicalName="BlockIT.blockit_panic.ico" />
+    <EmbeddedResource Include="Resources\blockit_warn.ico" LogicalName="BlockIT.blockit_warn.ico" />
+  </ItemGroup>
+
+</Project>
