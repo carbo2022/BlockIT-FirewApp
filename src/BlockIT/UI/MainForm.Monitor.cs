@@ -47,9 +47,9 @@ namespace BlockIT.UI
             _chkDns.CheckedChanged += (s, e) => { _cfg.ResolveDns = _chkDns.Checked; _configDirty = true; RefreshConnections(); };
 
             var bar = Ui.Toolbar();
-            bar.Controls.Add(Ui.Btn("Bloquear programa", (s, e) => QuickRule(SelectedConnPath(), FwAction.Bloquear)));
-            bar.Controls.Add(Ui.Btn("Permitir programa", (s, e) => QuickRule(SelectedConnPath(), FwAction.Permitir)));
-            bar.Controls.Add(Ui.Btn("Refrescar", (s, e) => RefreshConnections()));
+            bar.Controls.Add(Ui.Btn("Bloquear programa", (s, e) => QuickRule(SelectedConnPath(), FwAction.Bloquear), G.Lock, Ui.Red));
+            bar.Controls.Add(Ui.Btn("Permitir programa", (s, e) => QuickRule(SelectedConnPath(), FwAction.Permitir), G.Unlock, Ui.Green));
+            bar.Controls.Add(Ui.Btn("Refrescar", (s, e) => RefreshConnections(), G.Refresh));
             bar.Controls.Add(_chkExternal);
             bar.Controls.Add(_chkDns);
             bar.Controls.Add(_chkConnPause);
@@ -143,7 +143,7 @@ namespace BlockIT.UI
                 var ruleInfo = _rules.FirstOrDefault(x => x.Direction == FwDirection.Salida && string.Equals(x.Path, r.Path, StringComparison.OrdinalIgnoreCase));
                 if (ruleInfo != null) rule = ruleInfo.Action == FwAction.Bloquear ? "Bloqueado" : "Permitido";
 
-                var it = new ListViewItem(DisplayName(r.Path)) { Tag = r };
+                var it = new ListViewItem(DisplayName(r.Path)) { Tag = r, ImageKey = AppIcons.Key(r.Path) };
                 it.SubItems.Add(r.Conn.Pid.ToString());
                 it.SubItems.Add(ip);
                 it.SubItems.Add(host);
@@ -202,9 +202,9 @@ namespace BlockIT.UI
             _activityFilter.SelectedIndex = 0;
 
             var bar = Ui.Toolbar();
-            bar.Controls.Add(Ui.Btn("Bloquear programa", (s, e) => QuickRule(SelectedActivityPath(), FwAction.Bloquear)));
-            bar.Controls.Add(Ui.Btn("Permitir programa", (s, e) => QuickRule(SelectedActivityPath(), FwAction.Permitir)));
-            bar.Controls.Add(Ui.Btn("Vaciar", (s, e) => _lvActivity.Items.Clear()));
+            bar.Controls.Add(Ui.Btn("Bloquear programa", (s, e) => QuickRule(SelectedActivityPath(), FwAction.Bloquear), G.Lock, Ui.Red));
+            bar.Controls.Add(Ui.Btn("Permitir programa", (s, e) => QuickRule(SelectedActivityPath(), FwAction.Permitir), G.Unlock, Ui.Green));
+            bar.Controls.Add(Ui.Btn("Vaciar", (s, e) => _lvActivity.Items.Clear(), G.Delete));
             bar.Controls.Add(Ui.Inline("Mostrar:"));
             bar.Controls.Add(_activityFilter);
             bar.Controls.Add(_chkActivityPause);
@@ -250,7 +250,7 @@ namespace BlockIT.UI
             {
                 if (filter == 1 && !e.Blocked) continue;
                 if (filter == 2 && e.Blocked) continue;
-                var it = new ListViewItem(e.Time.ToString("HH:mm:ss")) { Tag = e };
+                var it = new ListViewItem(e.Time.ToString("HH:mm:ss")) { Tag = e, ImageKey = AppIcons.Key(e.App) };
                 it.SubItems.Add(e.Blocked ? "Bloqueada" : "Permitida");
                 it.SubItems.Add(DisplayName(e.App));
                 it.SubItems.Add(e.DestinationText);
@@ -285,22 +285,20 @@ namespace BlockIT.UI
             _lvLearn.AddColumn("Ruta", 360);
 
             var bar = Ui.Toolbar();
-            var allow = Ui.Btn("Permitir marcados", (s, e) => LearnedApply(FwAction.Permitir));
-            allow.ForeColor = Ui.Green;
-            var block = Ui.Btn("Bloquear marcados", (s, e) => LearnedApply(FwAction.Bloquear));
-            block.ForeColor = Ui.Red;
+            var allow = Ui.Primary("Permitir marcados", (s, e) => LearnedApply(FwAction.Permitir), G.Unlock, Ui.Green);
+            var block = Ui.Primary("Bloquear marcados", (s, e) => LearnedApply(FwAction.Bloquear), G.Lock, Ui.Red);
             bar.Controls.Add(allow);
             bar.Controls.Add(block);
-            bar.Controls.Add(Ui.Btn("Marcar sin regla", (s, e) => LearnedCheck(onlyWithoutRule: true)));
-            bar.Controls.Add(Ui.Btn("Marcar todos", (s, e) => LearnedCheck(onlyWithoutRule: false)));
-            bar.Controls.Add(Ui.Btn("Quitar de la lista", (s, e) => LearnedRemoveChecked()));
-            bar.Controls.Add(Ui.Btn("Vaciar lista", (s, e) =>
+            bar.Controls.Add(Ui.Btn("Marcar sin regla", (s, e) => LearnedCheck(onlyWithoutRule: true), G.CheckList));
+            bar.Controls.Add(Ui.Btn("Marcar todos", (s, e) => LearnedCheck(onlyWithoutRule: false), G.Accept));
+            bar.Controls.Add(Ui.Btn("Quitar de la lista", (s, e) => LearnedRemoveChecked(), G.Cancel));
+            bar.Controls.Add(Ui.Btn("Vaciar lista", (s2, e2) =>
             {
                 if (MessageBox.Show(this, "¿Vaciar la lista de programas aprendidos?", Program.AppName, MessageBoxButtons.YesNo) != DialogResult.Yes) return;
                 _cfg.Learned.Clear();
                 _learnedDirty = true;
                 RefreshLearned();
-            }));
+            }, G.Delete));
 
             var hint = Ui.Hint("En modo Aprendizaje, BlockIT apunta aquí cada programa que se conecta a internet. Después marca los de confianza y pulsa \"Permitir marcados\" antes de pasar al modo Protegido.");
 
@@ -354,7 +352,7 @@ namespace BlockIT.UI
                 SignatureInfo.TryGetCached(a.Path, out signer);
                 var rule = _rules.FirstOrDefault(r => r.Direction == FwDirection.Salida && string.Equals(r.Path, a.Path, StringComparison.OrdinalIgnoreCase));
                 string ruleText = rule == null ? "Sin regla" : rule.Action == FwAction.Bloquear ? "Bloqueado" : "Permitido";
-                var it = new ListViewItem(DisplayName(a.Path)) { Tag = a, Checked = checkedPaths.Contains(a.Path) };
+                var it = new ListViewItem(DisplayName(a.Path)) { Tag = a, Checked = checkedPaths.Contains(a.Path), ImageKey = AppIcons.Key(a.Path) };
                 it.SubItems.Add(a.Count.ToString());
                 it.SubItems.Add(a.LastDestination ?? "");
                 it.SubItems.Add(a.LastSeen.ToString("dd/MM HH:mm"));
@@ -405,7 +403,7 @@ namespace BlockIT.UI
             {
                 foreach (var p in sel)
                 {
-                    try { FirewallManager.AddRule(p, FwDirection.Salida, action); }
+                    try { FirewallManager.AddRules(p, action == FwAction.Bloquear ? RuleDirectionChoice.Ambas : RuleDirectionChoice.Salida, action); }
                     catch (Exception ex) { Log.Error("Regla aprendida " + p, ex); }
                 }
             }, () =>
@@ -549,7 +547,7 @@ namespace BlockIT.UI
                 case PromptResult.Block:
                     _ruleApps.Add(e.App);
                     RunBg("Bloqueando " + DisplayName(e.App) + "...",
-                        () => FirewallManager.AddRule(e.App, FwDirection.Salida, FwAction.Bloquear), RefreshRules);
+                        () => FirewallManager.AddRules(e.App, RuleDirectionChoice.Ambas, FwAction.Bloquear), RefreshRules);
                     break;
 
                 default:

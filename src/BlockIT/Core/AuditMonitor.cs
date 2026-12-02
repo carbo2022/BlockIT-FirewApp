@@ -27,7 +27,7 @@ namespace BlockIT.Core
     public sealed class AuditMonitor : IDisposable
     {
         // Subcategoría "Filtering Platform Connection" por GUID (funciona con Windows en cualquier idioma)
-        private const string FilteringConnectionGuid = "{0CCE9226-69AE-11D9-BED3-080069FFFFFF}";
+        private const string FilteringConnectionGuid = "{0CCE9226-69AE-11D9-BED3-505054503030}";
 
         private EventLogWatcher _watcher;
 
@@ -40,7 +40,13 @@ namespace BlockIT.Core
             int code = Shell.Run(Shell.SystemTool("auditpol.exe"),
                 "/set /subcategory:\"" + FilteringConnectionGuid + "\" /success:" + (success ? "enable" : "disable") +
                 " /failure:" + (failure ? "enable" : "disable"), out output);
-            if (code != 0) Log.Write("ERROR", "auditpol: " + output);
+            if (code != 0)
+            {
+                Log.Write("ERROR", "auditpol: " + output);
+                // Solo las últimas líneas (el mensaje de error), no toda la ayuda de auditpol
+                var lines = (output ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                output = string.Join(" ", lines.Skip(Math.Max(0, lines.Length - 2)).Select(l => l.Trim()));
+            }
             return code == 0;
         }
 

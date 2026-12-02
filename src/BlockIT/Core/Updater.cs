@@ -94,73 +94,85 @@ namespace BlockIT.Core
         }
 
         /// <summary>
-        /// Descarga la nueva versión y lanza un pequeño script que espera a que BlockIT se cierre,
-        /// sustituye el .exe y lo vuelve a abrir. Después de llamar a esto hay que cerrar la aplicación.
+        /// Descarga la nueva versión junto al .exe actual, renombra el .exe en uso a BlockIT.exe.old
+        /// (Windows permite renombrar un ejecutable que está en marcha), coloca el nuevo en su sitio
+        /// y lo arranca. La nueva instancia espera a que esta se cierre. Sin scripts ni archivos en %TEMP%.
+        /// Después de llamar a esto hay que cerrar la aplicación.
         /// </summary>
-        public static bool DownloadAndPrepare(UpdateInfo info, out string error)
+        public static bool DownloadAndApply(UpdateInfo info, bool restartMinimized, out string error)
         {
             error = null;
+            string exe = Process.GetCurrentProcess().MainModule.FileName;
+            string newExe = exe + ".new";
+            string oldExe = exe + ".old";
+            bool swapped = false;
             try
             {
-                string exe = Process.GetCurrentProcess().MainModule.FileName;
-                string dir = Path.GetDirectoryName(exe);
-                string tmpExe = Path.Combine(Path.GetTempPath(), "BlockIT_update_" + info.Version + ".exe");
+                TryDelete(newExe);
+                using (var wc = NewClient()) wc.DownloadFile(info.DownloadUrl, newExe);
 
-                using (var wc = NewClient()) wc.DownloadFile(info.DownloadUrl, tmpExe);
-
-                // Comprobación básica: tamaño razonable y cabecera "MZ" de ejecutable de Windows
-                var fi = new FileInfo(tmpExe);
-                if (!fi.Exists || fi.Length < 20 * 1024) { error = "Descarga incompleta"; return false; }
-                using (var fs = File.OpenRead(tmpExe))
+                // Comprobación básica: tamaño razonable, cabecera "MZ" y que sea la versión anunciada
+                var fi = new FileInfo(newExe);
+                if (!fi.Exists || fi.Length < 20 * 1024) { error = "Descarga incompleta"; TryDelete(newExe); return false; }
+                using (var fs = File.OpenRead(newExe))
                 {
-                    if (fs.ReadByte() != 'M' || fs.ReadByte() != 'Z') { error = "El archivo descargado no es un ejecutable"; return false; }
+                    if (fs.ReadByte() != 'M' || fs.ReadByte() != 'Z') { error = "El archivo descargado no es un ejecutable"; TryDelete(newExe); return false; }
+                }
+                var vi = FileVersionInfo.GetVersionInfo(newExe);
+                Version fileVersion;
+                if (!Version.TryParse(vi.FileVersion ?? "", out fileVersion) || Normalize(fileVersion) != info.Version)
+                {
+                    error = "La versión del archivo descargado (" + vi.FileVersion + ") no coincide con " + info.Version;
+                    TryDelete(newExe);
+                    return false;
                 }
 
-                int pid = Process.GetCurrentProcess().Id;
-                string cmd = Path.Combine(Path.GetTempPath(), "BlockIT_update.cmd");
-                string backup = exe + ".old";
-                var sb = new StringBuilder();
-                sb.AppendLine("@echo off");
-                sb.AppendLine("chcp 65001 >nul");
-                sb.AppendLine("set n=0");
-                sb.AppendLine(":wait");
-                sb.AppendLine("tasklist /FI \"PID eq " + pid + "\" 2>nul | find \"" + pid + "\" >nul");
-                sb.AppendLine("if errorlevel 1 goto go");
-                sb.AppendLine("set /a n+=1");
-                sb.AppendLine("if %n% GEQ 60 goto fail");
-                sb.AppendLine("timeout /t 1 /nobreak >nul");
-                sb.AppendLine("goto wait");
-                sb.AppendLine(":go");
-                sb.AppendLine("copy /y \"" + exe + "\" \"" + backup + "\" >nul");
-                sb.AppendLine("copy /y \"" + tmpExe + "\" \"" + exe + "\" >nul");
-                sb.AppendLine("if errorlevel 1 goto fail");
-                sb.AppendLine("del /f /q \"" + tmpExe + "\" >nul 2>&1");
-                sb.AppendLine("del /f /q \"" + backup + "\" >nul 2>&1");
-                sb.AppendLine("start \"\" \"" + exe + "\" --updated --minimized");
-                sb.AppendLine("goto end");
-                sb.AppendLine(":fail");
-                sb.AppendLine("start \"\" \"" + exe + "\"");
-                sb.AppendLine(":end");
-                sb.AppendLine("del \"%~f0\"");
-                File.WriteAllText(cmd, sb.ToString(), new UTF8Encoding(false));
+                TryDelete(oldExe);
+                File.Move(exe, oldExe);
+                swapped = true;
+                File.Move(newExe, exe);
 
-                var psi = new ProcessStartInfo(Shell.SystemTool("cmd.exe"), "/c \"" + cmd + "\"")
+                Process.Start(new ProcessStartInfo(exe, restartMinimized ? "--updated --minimized" : "--updated")
                 {
                     UseShellExecute = false,
-                    CreateNoWindow = true,
-                    WindowStyle = ProcessWindowStyle.Hidden,
-                    WorkingDirectory = dir
-                };
-                Process.Start(psi);
-                Log.Info("Actualización a v" + info.Version + " preparada");
+                    WorkingDirectory = Path.GetDirectoryName(exe)
+                });
+                Log.Info("Actualización a v" + info.Version + " aplicada");
                 return true;
             }
             catch (Exception ex)
             {
                 Log.Error("Actualizar", ex);
                 error = ex.Message;
+                // Si algo ha fallado a medias, dejamos el .exe original en su sitio
+                if (swapped)
+                {
+                    try
+                    {
+                        if (!File.Exists(exe) && File.Exists(oldExe)) File.Move(oldExe, exe);
+                    }
+                    catch (Exception ex2) { Log.Error("Deshacer actualización", ex2); }
+                }
+                TryDelete(newExe);
                 return false;
             }
+        }
+
+        /// <summary>Al arrancar, borra los restos de una actualización anterior.</summary>
+        public static void CleanupLeftovers()
+        {
+            try
+            {
+                string exe = Process.GetCurrentProcess().MainModule.FileName;
+                TryDelete(exe + ".old");
+                TryDelete(exe + ".new");
+            }
+            catch { }
+        }
+
+        private static void TryDelete(string path)
+        {
+            try { if (File.Exists(path)) File.Delete(path); } catch { }
         }
     }
 }

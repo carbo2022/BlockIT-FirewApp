@@ -5,11 +5,17 @@ using System.Text;
 
 namespace BlockIT.Core
 {
-    /// <summary>Ejecuta comandos del sistema (auditpol, schtasks, PowerShell) en oculto.</summary>
+    /// <summary>Ejecuta herramientas del sistema (auditpol, schtasks) en oculto.</summary>
     public static class Shell
     {
         public static string SystemTool(string exe) =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), exe);
+
+        private static Encoding OemEncoding()
+        {
+            try { return Encoding.GetEncoding(System.Globalization.CultureInfo.CurrentCulture.TextInfo.OEMCodePage); }
+            catch { return Encoding.Default; }
+        }
 
         public static int Run(string exe, string arguments, out string output, int timeoutMs = 30000)
         {
@@ -22,7 +28,10 @@ namespace BlockIT.Core
                     CreateNoWindow = true,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
-                    WindowStyle = ProcessWindowStyle.Hidden
+                    WindowStyle = ProcessWindowStyle.Hidden,
+                    // Las herramientas de consola escriben en la página de códigos OEM (850 en español)
+                    StandardOutputEncoding = OemEncoding(),
+                    StandardErrorEncoding = OemEncoding()
                 };
                 using (var p = Process.Start(psi))
                 {
@@ -48,15 +57,6 @@ namespace BlockIT.Core
                 Log.Error("Shell " + exe, ex);
                 return -1;
             }
-        }
-
-        public static int PowerShell(string command, out string output, int timeoutMs = 60000)
-        {
-            // Pasamos el comando codificado en Base64 para evitar problemas de comillas.
-            string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(command));
-            string ps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"WindowsPowerShell\v1.0\powershell.exe");
-            if (!File.Exists(ps)) ps = "powershell.exe";
-            return Run(ps, "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + encoded, out output, timeoutMs);
         }
     }
 }

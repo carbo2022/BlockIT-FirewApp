@@ -14,7 +14,7 @@ namespace BlockIT.UI
         private readonly CheckBox _chkStartup = new CheckBox { Text = "Iniciar BlockIT con Windows (en la bandeja, sin aviso de UAC)", AutoSize = true };
         private readonly CheckBox _chkTray = new CheckBox { Text = "Al cerrar la ventana, seguir funcionando en la bandeja del sistema", AutoSize = true };
         private readonly NumericUpDown _numPrompt = new NumericUpDown { Minimum = 5, Maximum = 300, Width = 60 };
-        private readonly CheckBox _chkAutoUpdate = new CheckBox { Text = "Actualizar BlockIT automáticamente", AutoSize = true };
+        private readonly CheckBox _chkAutoUpdate = new CheckBox { Text = "Al abrir BlockIT, avisar si hay una versión nueva", AutoSize = true };
         private readonly TextBox _txtUpdateUrl = new TextBox { Width = 560 };
         private readonly Label _lblUpdate = new Label { AutoSize = true, ForeColor = Ui.Gray };
 
@@ -65,7 +65,7 @@ namespace BlockIT.UI
             updFlow.Controls.Add(new Label { Text = "Dirección de actualización (GitHub Releases):", AutoSize = true, Margin = new Padding(0, 8, 0, 2) });
             updFlow.Controls.Add(_txtUpdateUrl);
             var updRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 6, 0, 0) };
-            updRow.Controls.Add(Ui.Btn("Buscar actualizaciones ahora", (s, e) => CheckForUpdates(manual: true)));
+            updRow.Controls.Add(Ui.Btn("Buscar actualizaciones ahora", (s, e) => CheckForUpdates(manual: true), G.Download));
             updRow.Controls.Add(_lblUpdate);
             _lblUpdate.Margin = new Padding(6, 6, 0, 0);
             updFlow.Controls.Add(updRow);
@@ -75,18 +75,18 @@ namespace BlockIT.UI
             // ---- Mantenimiento
             var gMaint = Group("Mantenimiento");
             var mFlow = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Location = new Point(10, 24), Font = Ui.BaseFont, Padding = new Padding(4, 4, 4, 0) };
-            var restore = Ui.Btn("Restaurar Windows (quitar todo lo de BlockIT)", (s, e) => RestoreWindows());
+            var restore = Ui.Btn("Restaurar Windows (quitar todo lo de BlockIT)", (s, e) => RestoreWindows(), G.Warning, Ui.Red);
             restore.ForeColor = Ui.Red;
             mFlow.Controls.Add(restore);
-            mFlow.Controls.Add(Ui.Btn("Abrir Firewall de Windows", (s, e) => StartSafe("wf.msc")));
-            mFlow.Controls.Add(Ui.Btn("Abrir carpeta de datos", (s, e) => StartSafe(ConfigStore.DataFolder)));
-            mFlow.Controls.Add(Ui.Btn("Volver a avisar de todos los programas", (s, e) =>
+            mFlow.Controls.Add(Ui.Btn("Abrir Firewall de Windows", (s, e) => StartSafe("wf.msc"), G.Shield));
+            mFlow.Controls.Add(Ui.Btn("Abrir carpeta de datos", (s, e) => StartSafe(ConfigStore.DataFolder), G.Folder));
+            mFlow.Controls.Add(Ui.Btn("Volver a avisar de todos los programas", (s2, e2) =>
             {
                 _cfg.KnownApps.Clear();
                 _promptCooldown.Clear();
                 ConfigStore.Save(_cfg);
                 SetStatus("Se volverá a avisar de todos los programas.");
-            }));
+            }, G.Refresh));
             gMaint.Controls.Add(mFlow);
             root.Controls.Add(gMaint);
 
