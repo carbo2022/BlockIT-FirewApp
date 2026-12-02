@@ -28,6 +28,7 @@ namespace BlockIT.UI
         private bool _configDirty;
 
         private readonly NotifyIcon _tray = new NotifyIcon();
+        private ElevatedDrop _drop;
         private readonly TabControl _tabs = new TabControl { Dock = DockStyle.Fill };
         private readonly Label _modeLabel = new Label();
         private readonly Button _panicButton = new Button();
@@ -58,7 +59,6 @@ namespace BlockIT.UI
             Size = new Size(1100, 700);
             MinimumSize = new Size(860, 520);
             StartPosition = FormStartPosition.CenterScreen;
-            AllowDrop = true;
 
             BuildHeader();
             BuildTabs();
@@ -68,8 +68,9 @@ namespace BlockIT.UI
             Controls.Add(_tabs);
             _tabs.BringToFront();
 
-            DragEnter += OnDragEnter;
-            DragDrop += OnDragDrop;
+            // Arrastrar carpetas/programas desde el Explorador (funciona aunque BlockIT sea administrador)
+            _drop = new ElevatedDrop(OnFilesDropped);
+            _drop.AttachRecursive(this);
 
             _monitor.ConnectionEvent += OnMonitorEvent;
             _uiTimer.Tick += (s, e) => DrainEvents();
@@ -642,18 +643,16 @@ namespace BlockIT.UI
 
         // ------------------------------------------------------------------ Arrastrar y soltar
 
-        private void OnDragEnter(object sender, DragEventArgs e)
+        private void OnFilesDropped(string[] items)
         {
-            e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
-        }
-
-        private void OnDragDrop(object sender, DragEventArgs e)
-        {
-            var items = e.Data.GetData(DataFormats.FileDrop) as string[];
             if (items == null || items.Length == 0) return;
-            _tabs.SelectedTab = _tabRules;
-            // Diferimos para no bloquear al Explorador mientras se muestra el diálogo
-            BeginInvoke(new Action(() => AddFromPaths(items)));
+            // Diferimos para no bloquear al Explorador mientras se muestra el cuadro de selección
+            BeginInvoke(new Action(() =>
+            {
+                ShowMain();
+                _tabs.SelectedTab = _tabRules;
+                AddFromPaths(items);
+            }));
         }
 
         // ------------------------------------------------------------------ Utilidades

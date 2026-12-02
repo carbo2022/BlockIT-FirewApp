@@ -15,8 +15,30 @@ namespace BlockIT.UI
         private List<FwRuleInfo> _rules = new List<FwRuleInfo>();
         private HashSet<string> _ruleApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        private readonly DBListView _lvRules = new DBListView { Dock = DockStyle.Fill, AllowDrop = true };
+        private readonly DBListView _lvRules = new DBListView { Dock = DockStyle.Fill };
         private readonly TextBox _rulesFilter = new TextBox { Width = 200, Margin = new Padding(2, 3, 6, 0) };
+        // Tres listas: 0 = Todas, 1 = Permitidas, 2 = Bloqueadas
+        private int _ruleView;
+        private readonly RadioButton _viewAll = ViewButton("Todas");
+        private readonly RadioButton _viewAllowed = ViewButton("Permitidas");
+        private readonly RadioButton _viewBlocked = ViewButton("Bloqueadas");
+
+        private static RadioButton ViewButton(string text)
+        {
+            return new RadioButton
+            {
+                Text = text,
+                Appearance = Appearance.Button,
+                AutoSize = false,
+                Size = new Size(150, 32),
+                TextAlign = ContentAlignment.MiddleCenter,
+                FlatStyle = FlatStyle.Flat,
+                Font = Ui.BoldFont,
+                Margin = new Padding(0, 0, 4, 0),
+                Cursor = Cursors.Hand
+            };
+        }
+
         private readonly CheckBox _showSystem = new CheckBox { Text = "Ver reglas de sistema", AutoSize = true, Margin = new Padding(8, 6, 6, 0) };
         private readonly CheckBox _showExternal = new CheckBox { Text = "Ver reglas de otros programas (FAB...)", AutoSize = true, Checked = true, Margin = new Padding(8, 6, 6, 0) };
 
@@ -73,15 +95,42 @@ namespace BlockIT.UI
             });
             _lvRules.ContextMenuStrip = menu;
 
-            _lvRules.DragEnter += OnDragEnter;
-            _lvRules.DragDrop += OnDragDrop;
             _lvRules.KeyDown += (s, e) => { if (e.KeyCode == Keys.Delete) RemoveSelectedRules(); };
             _lvRules.ColumnClick += (s, e) => SortRules(e.Column);
             _rulesFilter.TextChanged += (s, e) => FillRulesList();
             _showSystem.CheckedChanged += (s, e) => FillRulesList();
             _showExternal.CheckedChanged += (s, e) => FillRulesList();
 
+            var views = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                Height = 42,
+                Padding = new Padding(8, 6, 8, 4),
+                WrapContents = false
+            };
+            views.Controls.Add(_viewAll);
+            views.Controls.Add(_viewAllowed);
+            views.Controls.Add(_viewBlocked);
+            _viewAll.Checked = true;
+            foreach (var rb in new[] { _viewAll, _viewAllowed, _viewBlocked })
+            {
+                rb.FlatAppearance.BorderColor = Color.FromArgb(200, 200, 200);
+                rb.FlatAppearance.CheckedBackColor = Ui.HeaderBack;
+                rb.CheckedChanged += (s, e) =>
+                {
+                    var b = (RadioButton)s;
+                    b.ForeColor = b.Checked ? Color.White : (b == _viewAllowed ? Ui.Green : b == _viewBlocked ? Ui.Red : Color.Black);
+                    if (!b.Checked) return;
+                    _ruleView = b == _viewAllowed ? 1 : b == _viewBlocked ? 2 : 0;
+                    FillRulesList();
+                };
+            }
+            _viewAll.ForeColor = Color.White;
+            _viewAllowed.ForeColor = Ui.Green;
+            _viewBlocked.ForeColor = Ui.Red;
+
             page.Controls.Add(_lvRules);
+            page.Controls.Add(views);
             page.Controls.Add(hint);
             page.Controls.Add(bar);
             _lvRules.BringToFront();
@@ -143,6 +192,15 @@ namespace BlockIT.UI
             if (!_showExternal.Checked) rows = rows.Where(r => !r.IsExternal);
             if (filter.Length > 0)
                 rows = rows.Where(r => (r.Path ?? "").IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0);
+
+            // Números de cada lista (con los mismos filtros de sistema/otros programas/búsqueda)
+            var visible = rows.ToList();
+            _viewAll.Text = "Todas (" + visible.Count + ")";
+            _viewAllowed.Text = "Permitidas (" + visible.Count(r => r.Action == FwAction.Permitir) + ")";
+            _viewBlocked.Text = "Bloqueadas (" + visible.Count(r => r.Action == FwAction.Bloquear) + ")";
+            rows = visible;
+            if (_ruleView == 1) rows = rows.Where(r => r.Action == FwAction.Permitir);
+            else if (_ruleView == 2) rows = rows.Where(r => r.Action == FwAction.Bloquear);
 
             Func<FwRuleInfo, string> key;
             switch (_sortColumn)
