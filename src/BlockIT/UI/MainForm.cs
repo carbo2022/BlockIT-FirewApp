@@ -334,7 +334,7 @@ namespace BlockIT.UI
 
         // ------------------------------------------------------------------ Tareas en segundo plano
 
-        /// <summary>Ejecuta trabajo pesado (firewall, PowerShell...) sin congelar la ventana.</summary>
+        /// <summary>Ejecuta trabajo pesado (firewall, auditoría...) sin congelar la ventana.</summary>
         private void RunBg(string status, Action work, Action done = null)
         {
             _busy = true;
@@ -395,8 +395,22 @@ namespace BlockIT.UI
                     "Programas con permiso ahora mismo: " + allows + ".";
                 if (allows == 0)
                     msg += "\nConsejo: usa primero el modo Aprendizaje unos días para crear la lista de programas permitidos.";
+                msg += "\n\nTambién se activará la auditoría de conexiones de Windows (registro de Seguridad) para poder avisarte.";
                 msg += "\n\n¿Activar el modo Protegido?";
                 if (MessageBox.Show(this, msg, Program.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                {
+                    UpdateModeUI();
+                    return;
+                }
+            }
+            else if ((m == AppMode.Aprendizaje || m == AppMode.SoloAvisar) && _cfg.Mode == AppMode.Desactivado)
+            {
+                // Aviso antes de cambiar la configuración del sistema
+                string msg = "Modo " + ModeName(m).ToUpperInvariant() + "\n\n" +
+                             "Para ver qué programas se conectan, BlockIT activará la auditoría de conexiones de Windows " +
+                             "(\"Conexión de Plataforma de filtrado\" en el registro de Seguridad).\n\n" +
+                             "Se desactiva al cerrar BlockIT o al volver al modo Solo reglas. ¿Continuar?";
+                if (MessageBox.Show(this, msg, Program.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes)
                 {
                     UpdateModeUI();
                     return;
